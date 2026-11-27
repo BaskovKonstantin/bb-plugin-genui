@@ -75,9 +75,30 @@ describe("strings in double quotes that span lines or hold quotes", () => {
     expect(errors('Text("abc\\').some((e) => e.startsWith("unterminated string"))).toBe(true);
   });
 
-  it("a string that swallows a later call still fails to parse, so the block is not silently wrong", () => {
+  it("a string left open before a nested call is reported, not healed", () => {
     const src = 'Card("Title, [\n  Text("a")\n])';
     expect(errors(src).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("never swallows the next statement's string: a quote where a literal starts means the first string was never closed", () => {
+    // The regression from review: this used to read as one Text holding `oops\nText("hello`.
+    for (const src of [
+      'Text("oops\nText("hello")',
+      'Card("t", [Text("oops), Callout("x", tone: "info")])',
+      '$plan = "Pro\nprice = $plan == "Pro" ? 29 : 12',
+      'Text("a\n  "b")',
+      'Text(\n  "oops,\n  "hello")',
+    ]) {
+      expect(errors(src).some((e) => e.startsWith("unterminated string")), src).toBe(true);
+    }
+    // The statement after the broken one is still read on its own.
+    const { program } = compile('Text("oops\nBadge("ok")');
+    expect(program).toBeNull();
+  });
+
+  it("still reads quoted words in prose across lines", () => {
+    const text = firstNode('Text("Строка одна.\nОн сказал "привет" и ушёл.")').props.text;
+    expect(text).toBe("Строка одна.\nОн сказал \"привет\" и ушёл.");
   });
 
   it("keeps the lexer's line numbers for what follows a multi-line string", () => {
