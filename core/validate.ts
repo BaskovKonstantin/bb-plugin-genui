@@ -14,7 +14,7 @@ import {
 } from "./catalog";
 import type { DiagnosticList, Pos } from "./diagnostics";
 import { loadPath } from "./data";
-import type { Value } from "./types";
+import type { Scalar, Value } from "./types";
 
 // Maps, not the catalog objects, so spec-controlled names like `constructor`
 // never hit Object.prototype.
@@ -68,6 +68,30 @@ const DESCRIPTION_KEYS: Record<string, true> = { detail: true, description: true
 
 /** The type of a value, as named in diagnostics. */
 export type Kind = "null" | "boolean" | "number" | "string" | "list" | "object" | "node" | "action" | "binding" | "function";
+
+/**
+ * A tone the catalog does not name, read as the status colour it plainly
+ * means (lowercased): models write `success`, `error`, `warning` and
+ * `muted` for the five a component takes.
+ */
+const TONE_ALIASES: Readonly<Record<string, string>> = {
+  success: "good", ok: "good", positive: "good", green: "good", pass: "good", passed: "good", done: "good", complete: "good", safe: "good", healthy: "good", valid: "good",
+  error: "bad", danger: "bad", destructive: "bad", critical: "bad", fail: "bad", failed: "bad", failure: "bad", red: "bad", negative: "bad", wrong: "bad", invalid: "bad",
+  warning: "warn", caution: "warn", amber: "warn", yellow: "warn", attention: "warn",
+  informational: "info", information: "info", note: "info", blue: "info", accent: "info", primary: "info", highlight: "info",
+  muted: "neutral", subtle: "neutral", secondary: "neutral", none: "neutral", default: "neutral", gray: "neutral", grey: "neutral", plain: "neutral", minimal: "neutral", normal: "neutral",
+};
+
+/**
+ * How a `tone` string that is not one of `values` reads: the tone its name
+ * plainly means, else the first value (neutral). A tone is a status colour,
+ * so an unknown one is worth a warning and the plain colour, never a dead block.
+ */
+export function readTone(value: string, values: readonly string[]): string {
+  if (values.includes(value)) return value;
+  const alias = TONE_ALIASES[value.toLowerCase()];
+  return alias !== undefined && values.includes(alias) ? alias : (values[0] ?? value);
+}
 
 export const DESCRIPTIONS: Record<Kind, string> = {
   null: "null",
@@ -1010,7 +1034,15 @@ class Validator {
     if (param.kind === "enum" && slot.type === "literal" && !(slot.value === null && param.optional)) {
       const values = param.values ?? [];
       if (typeof slot.value !== "string" || !values.includes(slot.value)) {
-        this.diagnostics.report(slot.pos, `${label} must be one of ${values.join(", ")}; got ${JSON.stringify(slot.value)}`);
+        if (param.name === "tone" && typeof slot.value === "string") {
+          const written = slot.value;
+          const read = readTone(written, values);
+          // validate owns the parsed AST before it becomes the program (readonly is type-level).
+          (slot as { value: Scalar }).value = read;
+          this.diagnostics.report(slot.pos, `${label} ${JSON.stringify(written)} is not one of ${values.join(", ")}; read as ${read}`, "warning");
+        } else {
+          this.diagnostics.report(slot.pos, `${label} must be one of ${values.join(", ")}; got ${JSON.stringify(slot.value)}`);
+        }
       }
     }
     if (param.kind === "actions") {

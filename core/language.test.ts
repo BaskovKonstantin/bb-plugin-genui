@@ -216,7 +216,10 @@ describe("compile errors", () => {
   });
 
   it("checks enum literals", () => {
-    expect(errors(`Badge("x", tone: "positive")`)[0]).toContain("must be one of neutral, good, warn, bad, info");
+    expect(errors(`Button("x", variant: "danger")`)[0]).toContain("must be one of primary, secondary, destructive");
+    // A tone is a status colour: one the catalog does not name reads as the colour it plainly means, with a warning.
+    expect(errors(`Badge("x", tone: "positive")`)).toHaveLength(0);
+    expect(compile(`Badge("x", tone: "positive")`).diagnostics.find((d) => d.severity === "warning")?.message).toContain("read as good");
   });
 
   it("checks arity", () => {

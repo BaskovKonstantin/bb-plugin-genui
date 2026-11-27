@@ -109,7 +109,7 @@ describe("options passed as {...} objects among the arguments", () => {
 
   it("still reports a value that fits nowhere", () => {
     expect(errors('List([{title: "a"}], "Где применяется дизель")').length).toBeGreaterThanOrEqual(1);
-    expect(errors('Metric("a", "b", "c", "d", "e")').length).toBeGreaterThanOrEqual(1);
+    expect(errors('Metric("a", "b", "c", "d", "e", "f")').length).toBeGreaterThanOrEqual(1);
   });
 
   it("a positionally given parameter is not overridden by the options object", () => {
