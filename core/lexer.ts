@@ -50,6 +50,50 @@ const ESCAPES: Record<string, string> = {
   n: "\n", t: "\t", r: "\r", "\\": "\\", '"': '"', "'": "'", "`": "`", $: "$",
 };
 
+/**
+ * What may follow a string in this language: a closer, a separator, an
+ * operator, or `[` (an index). A letter, a digit, `(`, `{` or another quote
+ * cannot, so a quote followed by one of those is text inside the string.
+ */
+const AFTER_STRING = new Set([")", "]", "}", ",", ";", "?", ":", "+", "-", "*", "/", "%", "<", ">", "=", "&", "|", "["]);
+
+/**
+ * Whether the quote at `at` can close a string there: what comes after
+ * it on the line (spaces and tabs aside) may follow a string, and so may the
+ * end of the line. A letter, a digit, `(`, `{` or another quote cannot, so a
+ * quote followed by one of those is text inside the string. `". Это` ends a
+ * sentence of prose, while a property is read without a space after the dot.
+ */
+export function quoteCloses(source: string, at: number): boolean {
+  let j = at + 1;
+  while (source[j] === " " || source[j] === "\t" || source[j] === "\r") j++;
+  const next = source[j];
+  if (next === undefined || next === "\n") return true;
+  if (next === ".") return j + 1 < source.length && !/\s/.test(source[j + 1]!);
+  return AFTER_STRING.has(next);
+}
+
+/**
+ * The index just past the quote that closes the string opened at `open`
+ * (the quote's own index), or -1 when none does. The text between may span
+ * lines and hold quotes of its own: models write a Mermaid source, a letter
+ * or a prompt in double quotes with real line breaks and `A["label"]` inside,
+ * and close a sentence early with `". Это…`. A backslash right before a
+ * line break ends nothing (it is a stray one, as before).
+ */
+export function stringEnd(source: string, open: number, quote: string): number {
+  for (let j = open + 1; j < source.length; j++) {
+    const c = source[j];
+    if (c === "\\") {
+      if (source[j + 1] === "\n" || source[j + 1] === "\r") return -1;
+      j++;
+      continue;
+    }
+    if (c === quote && quoteCloses(source, j)) return j + 1;
+  }
+  return -1;
+}
+
 export function tokenize(source: string, diagnostics: DiagnosticList): Token[] {
   return new Lexer(source, diagnostics).run(false);
 }
@@ -220,23 +264,53 @@ class Lexer {
     return "\\" + c;
   }
 
+  /**
+   * Reads a `"…"` or `'…'` string. Its text may span lines and hold quotes
+   * (see stringEnd); each is taken as text with a warning, so a multi-line
+   * diagram or a sentence closed early still renders. Only a string no quote
+   * closes is unterminated: it ends at its line break, as before.
+   */
   private string(quote: string, pos: Pos): string | null {
+    const end = stringEnd(this.src, this.i, quote);
     this.advance();
     let value = "";
+    let spanned = 0;
+    let swallowed = 0;
     for (;;) {
       const c = this.src[this.i];
-      if (c === undefined || c === "\n") {
-        this.diagnostics.report(pos, `unterminated string: close it with ${quote} on the same line`);
+      if (c === undefined || (c === "\n" && end === -1)) {
+        this.diagnostics.report(
+          pos,
+          `unterminated string: close it with ${quote} on the same line (for text with line breaks, use a template: \`${quote}…\`)`,
+        );
         return null;
       }
-      if (c === quote) {
+      if (c === quote && (end === -1 || this.i === end - 1)) {
         this.advance();
+        if (spanned > 0) {
+          this.diagnostics.report(
+            pos,
+            `this string spans ${spanned === 1 ? "a line break" : `${spanned} line breaks`} and was read as text; for multi-line text use a template in backticks`,
+            "warning",
+          );
+        }
+        if (swallowed > 0) {
+          this.diagnostics.report(pos, `${swallowed === 1 ? "a quote" : `${swallowed} quotes`} inside the string ${swallowed === 1 ? "was" : "were"} read as text; escape ${swallowed === 1 ? "it" : "them"} as \\${quote}`, "warning");
+        }
         return value;
+      }
+      if (c === quote) {
+        swallowed++;
+        value += c;
+        this.advance();
+        continue;
       }
       if (c === "\\") {
         value += this.escape();
         continue;
       }
+      // Here a line break is inside the string: a later quote closes it.
+      if (c === "\n") spanned++;
       value += c;
       this.advance();
     }
