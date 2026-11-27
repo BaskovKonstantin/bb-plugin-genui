@@ -49,6 +49,10 @@ function describe(token: Token): string {
 export function parse(tokens: readonly Token[], diagnostics: DiagnosticList): Statement[] {
   const parser = new Parser(tokens, 0);
   const statements: Statement[] = [];
+  const flush = (): void => {
+    for (const note of parser.notes) diagnostics.report(note.pos, note.message, "warning");
+    parser.notes.length = 0;
+  };
   for (;;) {
     while (parser.peek().t === "sep") parser.i++;
     if (parser.peek().t === "eof") return statements;
@@ -59,11 +63,14 @@ export function parse(tokens: readonly Token[], diagnostics: DiagnosticList): St
       diagnostics.report(error.pos, error.message);
       while (parser.peek().t !== "sep" && parser.peek().t !== "eof") parser.i++;
     }
+    flush();
   }
 }
 
 class Parser {
   i = 0;
+  /** Recoveries made while parsing (a `name = value` read as `name: value`), reported as warnings once their statement is done. */
+  readonly notes: { pos: Pos; message: string }[] = [];
 
   constructor(
     private readonly tokens: readonly Token[],
@@ -264,7 +271,9 @@ class Parser {
     const named: NamedArg[] = [];
     while (!this.eat(")")) {
       const token = this.peek();
-      if (token.t === "ident" && this.isPunct(":", 1)) {
+      if (token.t === "ident" && (this.isPunct(":", 1) || this.isPunct("=", 1))) {
+        // `Table(columns = […], rows = […])`: assignment spelled for a named argument.
+        if (this.isPunct("=", 1)) this.notes.push({ pos: token, message: `a named argument is written \`name: value\`, not \`name = value\`; read ${token.value} = … as ${token.value}: …` });
         this.i += 2;
         named.push({ name: token.value, value: this.expr(), pos: token });
       } else {
@@ -297,6 +306,7 @@ class Parser {
           if (end.t !== "eof") {
             throw new ParseError(end, `expected \`}\` to end the template expression, found ${describe(end)}`);
           }
+          this.notes.push(...sub.notes);
           return part;
         });
         return { type: "template", quasis: token.quasis, parts, pos: token };
@@ -350,7 +360,11 @@ class Parser {
           this.i++;
         }
       }
-      if (!this.eat(":")) throw new ParseError(this.peek(), `expected \`:\` after the object key, found ${describe(this.peek())}`);
+      if (!this.eat(":")) {
+        // `{a = 1}`: assignment spelled for a key.
+        if (this.eat("=")) this.notes.push({ pos: key, message: `an object entry is written \`key: value\`, not \`key = value\`; read ${name} = … as ${name}: …` });
+        else throw new ParseError(this.peek(), `expected \`:\` after the object key, found ${describe(this.peek())}`);
+      }
       entries.push({ key: name, value: this.expr(), pos: key });
       if (!this.eat(",")) {
         this.close("}", open, "`,` or ");
