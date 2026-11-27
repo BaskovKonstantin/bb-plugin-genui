@@ -209,6 +209,16 @@ describe("readFindings: tool output", () => {
     expect(patch).toContain("-import os\n import json");
   });
 
+  it("writes a tool's fix as a patch with LF lines, whatever the file's own line endings", () => {
+    // The fixture itself may be checked out with CRLF.
+    const lf = fixture("src/durations.py").replace(/\r\n/g, "\n");
+    const edits = report(json("ruff.json")).findings.find((item) => item.rule === "E711")!.fix!;
+    const expected = editsPatch(lf, "data/src/durations.py", edits.kind === "edits" ? edits.edits : []);
+    // A file checked out or saved on Windows.
+    expect(editsPatch(lf.replace(/\n/g, "\r\n"), "data/src/durations.py", edits.kind === "edits" ? edits.edits : [])).toBe(expected);
+    expect(expected).not.toContain("\r");
+  });
+
   it("reads oxlint and Biome JSON", () => {
     const ox = report(json("oxlint.json"));
     expect([ox.tool, ox.findings.length]).toEqual(["oxlint", 8]);

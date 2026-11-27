@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import { loadGalleryAsset, loadThreadAudio, loadThreadFile, loadThreadImage, MAX_AUDIO_BYTES, MAX_DATA_BYTES, MAX_IMAGE_BYTES } from "./data-source";
 
 const WORKSPACE = "/work/repo";
 const STORAGE = "/home/u/.bb/thread-storage/thr_1";
+
+/**
+ * A path as this platform resolves it: the loader uses the host's path module
+ * (win32 on Windows turns `/work/repo/x` into `D:\\work\\repo\\x`), so the
+ * file table and the expected reads are keyed the same way on every platform.
+ */
+const at = (given: string): string => path.resolve(given).replaceAll("\\", "/");
 
 /** A file as `files.read` returns it: text as UTF-8, binary as base64. */
 interface FakeFile {
@@ -14,7 +22,8 @@ interface FakeFile {
 }
 
 /** Just the SDK calls the loader makes, over an in-memory file table. */
-function fakeBb(files: Record<string, string | FakeFile>, reads: string[] = []): BbPluginApi {
+function fakeBb(given: Record<string, string | FakeFile>, reads: string[] = []): BbPluginApi {
+  const files = new Map(Object.entries(given).map(([name, file]) => [at(name), file]));
   const sdk = {
     threads: {
       get: async () => ({ id: "thr_1", environment: { id: "env_1", path: WORKSPACE, hostId: "host_1" } }),
@@ -22,8 +31,8 @@ function fakeBb(files: Record<string, string | FakeFile>, reads: string[] = []):
     },
     files: {
       read: async ({ path, rootPath }: { path: string; rootPath: string }) => {
-        reads.push(`${rootPath}|${path}`);
-        const entry = files[path];
+        reads.push(`${rootPath}|${at(path)}`);
+        const entry = files.get(at(path));
         if (entry === undefined) throw Object.assign(new Error("missing"), { status: 404 });
         const file = typeof entry === "string" ? { content: entry } : entry;
         return {
@@ -47,7 +56,7 @@ describe("loadThreadFile", () => {
       ok: true,
       value: [{ name: "a", ms: 12 }],
     });
-    expect(reads).toEqual([`${WORKSPACE}|${WORKSPACE}/bench/results.json`]);
+    expect(reads).toEqual([`${WORKSPACE}|${at(`${WORKSPACE}/bench/results.json`)}`]);
   });
 
   it("reads $BB_THREAD_STORAGE paths from the thread storage root", async () => {
@@ -142,24 +151,29 @@ describe("loadThreadImage", () => {
 
   // Agents and their tools (Playwright, simulators) save screenshots to /tmp.
   // BB refuses a symlinked root, and macOS's /tmp links to /private/tmp.
-  it("shows screenshots from /tmp through its real path on macOS", async () => {
-    const reads: string[] = [];
-    const bb = fakeBb({ "/private/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
-    const read = bb.sdk.files.read;
-    bb.sdk.files.read = async (args) => {
-      if (args.rootPath === "/tmp") throw Object.assign(new Error('Root path "/tmp" must not be a symlink'), { status: 400 });
-      return read(args);
-    };
-    expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toEqual({ ok: true, dataUrl: "data:image/png;base64,AA==" });
-    expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/gone.png")).toEqual({ ok: false, error: "file not found" });
-    expect(reads).toEqual(["/private/tmp|/private/tmp/rs/shot.png", "/private/tmp|/private/tmp/rs/gone.png"]);
-  });
+  it.skipIf(process.platform !== "darwin")(
+    "shows screenshots from /tmp through its real path on macOS",
+    // A symlinked /tmp is macOS's; win32 path.resolve gives `/private` and `/tmp` the current drive elsewhere.
+    async () => {
+      const reads: string[] = [];
+      const bb = fakeBb({ "/private/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
+      const read = bb.sdk.files.read;
+      bb.sdk.files.read = async (args) => {
+        if (args.rootPath === "/tmp") throw Object.assign(new Error('Root path "/tmp" must not be a symlink'), { status: 400 });
+        return read(args);
+      };
+      expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toEqual({ ok: true, dataUrl: "data:image/png;base64,AA==" });
+      expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/gone.png")).toEqual({ ok: false, error: "file not found" });
+      expect(reads).toEqual(["/private/tmp|/private/tmp/rs/shot.png", "/private/tmp|/private/tmp/rs/gone.png"]);
+    },
+  );
 
   it("falls back to /tmp as written where there is no /private/tmp", async () => {
     const reads: string[] = [];
     const bb = fakeBb({ "/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
     expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toMatchObject({ ok: true });
-    expect(reads).toEqual(["/private/tmp|/private/tmp/rs/shot.png", "/tmp|/tmp/rs/shot.png"]);
+    expect(reads.map((read) => read.split("|")[0])).toEqual(["/private/tmp", "/tmp"]);
+    expect(reads[1]).toBe(`/tmp|${at("/tmp/rs/shot.png")}`);
   });
 
   it("only reads allowed image types", async () => {

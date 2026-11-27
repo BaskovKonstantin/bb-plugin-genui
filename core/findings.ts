@@ -1103,6 +1103,8 @@ const PATCH_CONTEXT = 2;
  * or edits overlap.
  */
 export function editsPatch(source: string, path: string, edits: readonly TextEdit[]): string | null {
+  // A file with Windows line endings: the patch is written with LF, like the tools' own edits.
+  source = source.replace(/\r\n/g, "\n");
   const starts = lineStarts(source);
   const resolved: { start: number; end: number; text: string }[] = [];
   for (const edit of edits) {
