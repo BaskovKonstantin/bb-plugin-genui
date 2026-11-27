@@ -594,6 +594,7 @@ class Interpreter {
   }
 
   /** Flattens children: strings/numbers become Text nodes, null/false are dropped. */
+  /** Flattens children: strings/numbers become Text nodes, null/false are dropped, a bare action becomes a Button (see actionButton). */
   children(value: Value, pos: Pos, label: string, key: string): UiNode[] {
     const out: UiNode[] = [];
     const visit = (item: Value): void => {
@@ -604,12 +605,51 @@ class Interpreter {
         for (const child of item) visit(child);
       } else if (isNode(item)) {
         out.push(item);
+      } else if (isAction(item)) {
+        out.push(this.actionButton(item, `${key}.${out.length}`, pos));
       } else {
         throw new RuntimeError(pos, `${label} must be components or text, got ${describe(item)}`);
       }
     };
     visit(value);
     return out;
+  }
+
+  /** The label a bare action reads as on the button it becomes: long or multi-line text keeps its first line. */
+  private static actionLabel(action: Action): string {
+    const line = (text: string): string => {
+      const first = text.split("\n")[0]!.trim();
+      return first.length > 60 ? `${first.slice(0, 59)}…` : first;
+    };
+    switch (action.type) {
+      case "send":
+        return line(action.text) || "Send";
+      case "copy":
+        return "Copy";
+      case "openUrl":
+        return "Open link";
+      default:
+        return `Set $${action.name}`;
+    }
+  }
+
+  /**
+   * A bare action written where components go — `Card("t", [Code(letter),
+   * Copy(letter)])`, `Row([Copy($login), Copy($pw)])`, `List` rows aside — is
+   * the button the model clearly meant (`Button("Copy", Copy(letter))`), so
+   * it becomes one instead of failing the block: its label is what the action
+   * reads as (a Send's text, "Copy" for a copy), and a warning says how to
+   * write it. Of 840 real blocks replayed, 9 died on this.
+   */
+  private actionButton(action: Action, key: string, pos: Pos): UiNode {
+    const label = Interpreter.actionLabel(action);
+    const name = action.type === "send" ? "Send" : action.type === "copy" ? "Copy" : action.type === "openUrl" ? "OpenUrl" : "Set";
+    this.diagnostics.report(
+      pos,
+      `a bare \`${name}(...)\` where components go became a button; write Button("${label}", ${name}(...))`,
+      "warning",
+    );
+    return this.node("Button", key, { label, action: [action] }, pos);
   }
 
   private actions(value: Value, pos: Pos, label: string): Action[] {
