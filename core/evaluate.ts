@@ -12,6 +12,7 @@ import {
   coerceState,
   DESCRIPTIONS,
   EXPECTED,
+  isPlaceholder,
   LAMBDA_METHODS,
   stateMismatch,
   type Kind,
@@ -175,9 +176,15 @@ function fmt(value: number, digits: number | undefined): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-/** The expression passed for `params[index]`, positionally or by name. */
+/**
+ * The expression passed for `params[index]`, positionally or by name. A
+ * `null` placeholder marks a slot an options object filled by name
+ * (validate's coerceOptionObjects), so there the named argument is the value.
+ */
 function argument(call: CallExpr, params: readonly ParamSpec[], index: number): Expr | undefined {
-  return index < call.args.length ? call.args[index] : call.named.find((arg) => arg.name === params[index].name)?.value;
+  const positional = call.args[index];
+  if (positional !== undefined && !isPlaceholder(positional)) return positional;
+  return call.named.find((arg) => arg.name === params[index].name)?.value ?? positional;
 }
 
 interface Scope {

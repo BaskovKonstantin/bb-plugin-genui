@@ -131,6 +131,25 @@ export function coerceState(holds: StateKind | undefined, value: Value): Value |
 /** Params whose literal arguments can be type-checked before evaluation. */
 const LITERAL_KINDS: Partial<Record<ParamKind, Kind>> = { list: "list", number: "number", boolean: "boolean" };
 
+/**
+ * Params that read an object literal as data (KeyValue's map, Json's value,
+ * a Chart's series, a `function`). An object on any other parameter can only
+ * be the options-object slip (see coerceOptionObjects).
+ */
+const OBJECT_PARAMS: Partial<Record<ParamKind, true>> = { any: true, series: true, function: true };
+
+/** The `null` placeholders coerceOptionObjects leaves where a named argument now fills a positional slot. */
+const placeholders = new WeakSet<Expr>();
+
+/** Whether `expr` is such a placeholder: the named argument, not this `null`, is the parameter's value. */
+export function isPlaceholder(expr: Expr): boolean {
+  return placeholders.has(expr);
+}
+
+function isNullLiteral(expr: Expr): boolean {
+  return expr.type === "literal" && expr.value === null;
+}
+
 /** The kind an expression always evaluates to, when knowable without evaluating it. */
 function staticKind(expr: Expr): Kind | undefined {
   switch (expr.type) {
@@ -559,7 +578,12 @@ class Validator {
   /** Maps arguments onto catalog params and checks what is knowable before evaluation. */
   private catalogCall(expr: CallExpr, spec: ComponentSpec): void {
     const sig = signature(expr.name, spec);
-    const slots: (Expr | undefined)[] = spec.params.map((_, index) => expr.args[index]);
+    this.coerceOptionObjects(expr, spec, sig);
+    // A placeholder marks a slot an options object filled by name (coerceOptionObjects).
+    const slots: (Expr | undefined)[] = spec.params.map((_, index) => {
+      const arg = expr.args[index];
+      return arg !== undefined && isPlaceholder(arg) ? undefined : arg;
+    });
     if (expr.args.length > spec.params.length) {
       this.diagnostics.report(expr.args[spec.params.length].pos, `too many arguments: ${sig}`);
     }
@@ -776,6 +800,106 @@ class Validator {
       `\`${expr.name}\` got its arguments as one {...} object; the keys became named arguments (write them as \`name: value\` next time): ${sig}`,
       "warning",
     );
+  }
+
+  /**
+   * Option objects among the arguments: `Metric("Ping", "100%", "4/4", {tone:
+   * "bad"})`, `Callout("…", {tone: "info", title: "…"})`, `Table({columns:
+   * […]}, {rows: […]})`, `Changes({paths: […]})` — the JS habit of passing options
+   * as `{...}` objects where this language takes `name: value`. An object
+   * literal that lands where no object can be read — past the last parameter,
+   * or on a parameter holding text, a number, a boolean, an enum, a list,
+   * components, a binding or actions — is read as options when every key of
+   * it names a parameter: its entries become named arguments (warning), and
+   * the values that stay positional land where they were meant: one before
+   * the object keeps its slot (an entry for that parameter is left out), one
+   * after it takes the first parameter still free. Data-shaped objects are
+   * never touched (OBJECT_PARAMS), and a key that is not a parameter keeps
+   * the call's errors, since the intent would no longer be clear.
+   */
+  private coerceOptionObjects(expr: CallExpr, spec: ComponentSpec, sig: string): void {
+    if (expr.args.length === 0) return;
+    const options = expr.args.map((arg, index) => this.optionEntries(arg, spec, spec.params[index]));
+    if (!options.some((entries) => entries !== null)) return;
+    /** Parameter indexes an options entry fills, and those already given by name. */
+    const taken = new Set<number>();
+    const given = new Set<number>();
+    for (const arg of expr.named) {
+      const index = spec.params.findIndex((param) => param.name === arg.name);
+      if (index >= 0) given.add(index);
+    }
+    // A value before the first options object sits at its own parameter; one
+    // after it was written one slot further along (the object took a slot),
+    // so it takes the first parameter still free.
+    const first = options.findIndex((entries) => entries !== null);
+    const held = new Set<number>();
+    const shifted: Expr[] = [];
+    for (const [index, arg] of expr.args.entries()) {
+      if (options[index] !== null) continue;
+      if (index < first) {
+        if (index >= spec.params.length) return; // it would not fit: the call keeps its own errors
+        held.add(index);
+      } else {
+        shifted.push(arg);
+      }
+    }
+    const moved: NamedArg[] = [];
+    for (const entries of options) {
+      for (const entry of entries ?? []) {
+        const at = spec.params.findIndex((param) => param.name === entry.name);
+        if (held.has(at) || given.has(at) || taken.has(at)) continue; // said twice: the first one stays
+        taken.add(at);
+        moved.push(entry);
+      }
+    }
+    /** Every value that stays positional, at the slot it lands on. */
+    const landing: { arg: Expr; index: number }[] = [...held].map((index) => ({ arg: expr.args[index]!, index }));
+    let next = 0;
+    for (const arg of shifted) {
+      while (held.has(next) || given.has(next) || taken.has(next)) next++;
+      if (next >= spec.params.length) return; // it would not fit: the call keeps its own errors
+      landing.push({ arg, index: next });
+      next++;
+    }
+    const args: Expr[] = [];
+    for (const value of landing) {
+      while (args.length < value.index) {
+        const gap: Expr = { type: "literal", value: null, pos: value.arg.pos };
+        placeholders.add(gap);
+        args.push(gap);
+      }
+      args.push(value.arg);
+    }
+    // validate owns the parsed AST before it becomes the program (readonly is type-level).
+    const mutable = expr as unknown as { args: Expr[]; named: NamedArg[] };
+    mutable.args = args;
+    mutable.named = [...expr.named, ...moved];
+    this.diagnostics.report(
+      expr.pos,
+      `\`${expr.name}\` got its options as {...} objects among its arguments; the keys became named arguments (write them as \`name: value\` next time): ${sig}`,
+      "warning",
+    );
+  }
+
+  /**
+   * The entries of an object literal that stands where no object can be read
+   * and whose every key names a parameter, else null: a value (or something
+   * that may be one), so the call keeps its own errors.
+   */
+  private optionEntries(arg: Expr, spec: ComponentSpec, landing: ParamSpec | undefined): NamedArg[] | null {
+    if (arg.type !== "object" || arg.entries.length === 0) return null;
+    if (
+      landing !== undefined &&
+      (OBJECT_PARAMS[landing.kind] === true || (landing.optional && arg.entries.every((entry) => isNullLiteral(entry.value))))
+    ) {
+      return null;
+    }
+    const entries: NamedArg[] = [];
+    for (const entry of arg.entries) {
+      if (!spec.params.some((param) => param.name === entry.key && param.legacy !== true)) return null;
+      entries.push({ name: entry.key, value: entry.value, pos: entry.pos });
+    }
+    return entries;
   }
 
   /** A fresh `$state`, unique across the program, for a synthesized binding. */
