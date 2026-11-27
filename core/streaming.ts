@@ -2,6 +2,7 @@
 // prefix that compiles, cut at an element boundary with its brackets closed.
 import type { Program } from "./ast";
 import { compile } from "./index";
+import { stringEnd } from "./lexer";
 import type { Diagnostic } from "./types";
 
 /** Cut points tried, latest first, before giving up on a prefix. */
@@ -149,21 +150,14 @@ function mendMarkdown(text: string): string {
 
 /**
  * For a string, template or `//` comment starting at `i`: the index just past
- * it (a comment stops before its newline), or -1 if it is unterminated.
- * Anywhere else: `i`.
+ * it (a comment stops before its newline), or -1 if it is unterminated. A
+ * `"…"` may span lines the way the lexer reads it (stringEnd). Anywhere
+ * else: `i`.
  */
 function skipLiteral(source: string, i: number): number {
   const c = source[i];
   if (c === "/" && source[i + 1] === "/") return source.indexOf("\n", i);
-  if (c === '"' || c === "'") {
-    for (let j = i + 1; j < source.length; j++) {
-      const d = source[j];
-      if (d === c) return j + 1;
-      if (d === "\n") return -1;
-      if (d === "\\") j++;
-    }
-    return -1;
-  }
+  if (c === '"' || c === "'") return stringEnd(source, i, c);
   if (c === "`") {
     for (let j = i + 1; j < source.length; j++) {
       const d = source[j];
