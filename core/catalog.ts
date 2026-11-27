@@ -743,6 +743,11 @@ export const FUNCTIONS = {
   keys: "keys(object) → list of keys",
   values: "values(object) → list of values",
   entries: "entries(object) → list of [key, value]",
+  map: "map(list, f) → f(item, index) per item; the method list.map(f) is the usual spelling",
+  filter: "filter(list, f) → the items f is true for; also list.filter(f)",
+  find: "find(list, f) → the first item f is true for, else null; also list.find(f)",
+  some: "some(list, f) → true if f is true for an item; also list.some(f)",
+  every: "every(list, f) → true if f is true for every item; also list.every(f)",
   Load: "Load(path): JSON/CSV/TSV/JSONL/text file, workspace-relative or in thread storage",
 } as const;
 

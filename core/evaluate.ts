@@ -13,6 +13,7 @@ import {
   DESCRIPTIONS,
   EXPECTED,
   isPlaceholder,
+  LAMBDA_FUNCTIONS,
   LAMBDA_METHODS,
   readTone,
   stateMismatch,
@@ -743,6 +744,13 @@ class Interpreter {
   }
 
   private callFunction(call: CallExpr, scope: Scope | null): Value {
+    // map(list, f) and its siblings: the arrow is run per item, never evaluated as a value.
+    if (LAMBDA_FUNCTIONS.has(call.name)) {
+      const list = this.expr(call.args[0]!, scope);
+      if (!isList(list)) throw new RuntimeError(call.args[0]!.pos, `${call.name}() needs a list, got ${describe(list)}`);
+      checkLength(list, call.pos);
+      return this.applyLambda(list, call.args[1], call.name, call.pos, scope, `${call.name}(list, f)`);
+    }
     const args = call.args.map((arg) => this.expr(arg, scope));
     const name = call.name;
     const numberAt = (index: number) => this.number(args[index], call.args[index].pos, `${name}()`);
@@ -889,10 +897,19 @@ class Interpreter {
     throw new RuntimeError(call.pos, `\`${label}\` is not available on ${describe(receiver)}`);
   }
 
+  /** A lambda method: `list.map(x => …)`. */
   private lambdaMethod(list: readonly Value[], call: Extract<Expr, { type: "method" }>, scope: Scope | null): Value {
     checkLength(list, call.pos);
-    const fn = call.args[0];
-    if (fn?.type !== "arrow") throw new RuntimeError(call.pos, `\`.${call.name}()\` takes a function, as in \`x => x.price\``);
+    return this.applyLambda(list, call.args[0], call.name, call.pos, scope);
+  }
+
+  /**
+   * Runs `fn`, the arrow `(item, index?) => ...` a lambda method or function
+   * takes, over `list`, the way `which` says (map, filter, find, some,
+   * every). `label` names the call in its error (`\`.map()\`, `map(list, f)`).
+   */
+  private applyLambda(list: readonly Value[], fn: Expr | undefined, which: string, pos: Pos, scope: Scope | null, label = `\`.${which}()\``): Value {
+    if (fn?.type !== "arrow") throw new RuntimeError(pos, `${label} takes a function, as in \`x => x.price\``);
     const [itemName, indexName] = fn.params;
     const apply = (item: Value, index: number): Value => {
       let inner = scope;
@@ -900,7 +917,7 @@ class Interpreter {
       if (indexName !== undefined) inner = { name: indexName, value: index, parent: inner };
       return this.expr(fn.body, inner);
     };
-    switch (call.name) {
+    switch (which) {
       case "map": {
         const base = this.suffix;
         const out = list.map((item, index) => {
