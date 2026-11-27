@@ -165,6 +165,9 @@ const OBJECT_PARAMS: Partial<Record<ParamKind, true>> = { any: true, series: tru
 /** The `null` placeholders coerceOptionObjects leaves where a named argument now fills a positional slot. */
 const placeholders = new WeakSet<Expr>();
 
+/** What a tab card's panels are called when a model wraps each tab in an object. */
+const TAB_PANEL_KEYS: ReadonlySet<string> = new Set(["children", "body", "content", "panel"]);
+
 /** Whether `expr` is such a placeholder: the named argument, not this `null`, is the parameter's value. */
 export function isPlaceholder(expr: Expr): boolean {
   return placeholders.has(expr);
@@ -630,6 +633,7 @@ class Validator {
     }
     this.coerceOptionsFirst(expr, spec, slots, sig);
     this.coerceTabsItems(expr, spec, slots, sig);
+    this.coerceTabsPanels(expr, spec, slots, sig);
     this.coerceKeyedColumns(expr, spec, slots);
     this.coerceConfigObject(expr, spec, slots, sig);
     this.coerceUndeclaredBindings(expr, spec, slots, sig);
@@ -683,7 +687,8 @@ class Validator {
    * Tabs as tab cards: `Tabs([{title: "…", children: […]}, …])` — the model
    * wraps each tab in an object instead of the parallel `labels` and
    * `children` lists the component takes. When every item is exactly a title
-   * plus a list of children, the call is split into those two lists as a
+   * plus a list of children (the list may be keyed `children`, `body`,
+   * `content` or `panel`), the call is split into those two lists as a
    * warning; anything else — extra keys, non-object items, a second argument —
    * keeps its errors, since the layout would then be a guess.
    */
@@ -701,7 +706,9 @@ class Validator {
       const title = item.entries.find(
         (entry) => (entry.key === "title" || entry.key === "label") && (entry.value.type === "literal" || entry.value.type === "template"),
       );
-      const kids = item.entries.find((entry) => entry.key === "children" && entry.value.type === "list");
+      const kids = item.entries.find(
+        (entry) => TAB_PANEL_KEYS.has(entry.key) && entry.value.type === "list",
+      );
       if (title === undefined || kids === undefined) return;
       titles.push(title.value);
       panels.push(kids.value);
@@ -715,6 +722,41 @@ class Validator {
     this.diagnostics.report(
       expr.pos,
       `\`${expr.name}\` got its tabs as one list of {title, children}; split them into parallel labels and children: ${sig}`,
+      "warning",
+    );
+  }
+
+  /**
+   * Tabs as one list of panels: `Tabs([Details("Путь 1…", […]), Details("Путь
+   * 2…", […])])` — the model lists what each tab shows and leaves the tab
+   * names to the panels' own titles. When every item is a component, the list
+   * becomes `children` and the labels come from those titles (a panel whose
+   * title is not plain text keeps the renderer's "Tab N"), with a warning;
+   * a list of anything else (text alone is the labels of a call still being
+   * written) keeps its errors.
+   */
+  private coerceTabsPanels(expr: CallExpr, spec: ComponentSpec, slots: (Expr | undefined)[], sig: string): void {
+    if (expr.name !== "Tabs" || expr.args.length !== 1 || expr.named.length > 0) return;
+    const labels = spec.params[0];
+    const children = spec.params[1];
+    if (labels?.name !== "labels" || labels.kind !== "list" || children?.kind !== "nodes" || children.optional) return;
+    const items = slots[0];
+    if (items === undefined || items.type !== "list" || items.items.length === 0 || slots[1] !== undefined) return;
+    if (!items.items.every((item) => item.type === "call")) return;
+    const titleOf = (item: Expr): Expr => {
+      const first = item.type === "call" ? item.args[0] : undefined;
+      return first !== undefined && (first.type === "template" || (first.type === "literal" && typeof first.value === "string"))
+        ? first
+        : { type: "literal", value: "", pos: item.pos };
+    };
+    const labelsList: Expr = { type: "list", items: items.items.map(titleOf), pos: items.pos };
+    slots[0] = labelsList;
+    slots[1] = items;
+    // validate owns the parsed AST before it becomes the program (readonly is type-level).
+    (expr as unknown as { args: Expr[] }).args = [labelsList, items];
+    this.diagnostics.report(
+      expr.pos,
+      `\`${expr.name}\` got one list of panels and no labels; each panel's own title names its tab (write the parallel lists next time): ${sig}`,
       "warning",
     );
   }
