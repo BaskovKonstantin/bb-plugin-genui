@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `map(list, f)`, `filter(list, f)`, `find(list, f)`, `some(list, f)` and `every(list, f)` as functions, for models that write them Python or JS style instead of the `list.map(f)` methods. They read exactly like the methods (the item and its index, the list cap, a component's own key per item), with a warning that shows the method spelling; the instructions keep teaching the methods.
+
 ### Fixed
 
 - **A named argument written as an assignment.** `Table(columns = ["Кто"], rows = [["да"]])`, `Callout("…", "info", title="Бэкапы")` and `{title = "Первый шаг"}` used to fail with `expected `,` or `)` to close `(` … found `=`. They are read as `name: value` (and `key: value`), with a warning that shows the spelling.

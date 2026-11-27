@@ -43,8 +43,12 @@ const FUNCTION_ARITY: ReadonlyMap<string, Arity> = new Map(
     keys: [1, 1], values: [1, 1], entries: [1, 1], floor: [1, 1], ceil: [1, 1], sqrt: [1, 1], pow: [2, 2],
     sin: [1, 1], cos: [1, 1], tan: [1, 1], asin: [1, 1], acos: [1, 1], atan: [1, 1], atan2: [2, 2],
     clamp: [3, 3], lerp: [3, 3], range: [2, 3], random: [1, 1],
+    map: [2, 2], filter: [2, 2], find: [2, 2], some: [2, 2], every: [2, 2],
   } satisfies Record<FunctionName, Arity>),
 );
+
+/** Functions whose second argument is the arrow `(item, index?) => ...` the lambda methods take. */
+export const LAMBDA_FUNCTIONS: ReadonlySet<string> = new Set(["map", "filter", "find", "some", "every"]);
 
 const ACTION_LIST = [...ACTION_SPECS].map(([name, spec]) => signature(name, spec)).join(", ");
 export const ARROW_ONLY =
@@ -559,6 +563,9 @@ class Validator {
           this.diagnostics.report(expr.pos, `\`${expr.name}\` takes ${arityText(arity)}: ${FUNCTIONS[expr.name as FunctionName]}`);
         } else if (expr.name === "Load") {
           this.literalPath(expr.args[0], "Load");
+        } else if (LAMBDA_FUNCTIONS.has(expr.name)) {
+          this.diagnostics.report(expr.pos, `${expr.name}(list, f) read; the language spells it list.${expr.name}(f)`, "warning");
+          this.lambdaArgument(expr.args[1]!, expr.name, params, refs);
         }
       }
     }
@@ -567,10 +574,26 @@ class Validator {
       ...expr.args.map((value, index) => ({ value, param: spec?.params[index] })),
       ...expr.named.map((arg) => ({ value: arg.value, param: spec?.params.find((param) => param.name === arg.name) })),
     ];
+    // The arrow a lambda function (`map(list, x => …)`) takes is checked with its own parameters in scope, as a method's is.
+    const arrow = spec === undefined && LAMBDA_FUNCTIONS.has(expr.name) ? expr.args[1] : undefined;
     for (const { value, param } of slots) {
+      if (value === arrow) continue;
       if (param?.kind === "function") this.checkValue(value, params, refs);
       else this.check(value, params, refs);
     }
+  }
+
+  /** The second argument of `map(list, f)` and its siblings: an arrow with at most (item, index), checked with those in scope. */
+  private lambdaArgument(first: Expr, name: string, params: readonly string[], refs: Refs): void {
+    if (first.type !== "arrow") {
+      this.diagnostics.report(first.pos, `\`${name}(list, f)\` takes a function, as in \`x => x.price\``);
+      this.check(first, params, refs);
+      return;
+    }
+    if (first.params.length > 2) {
+      this.diagnostics.report(first.pos, `\`${name}(list, f)\` passes (item, index); use at most 2 parameters`);
+    }
+    this.check(first.body, [...params, ...first.params], refs);
   }
 
   private unknownCallee(name: string, params: readonly string[]): string {
