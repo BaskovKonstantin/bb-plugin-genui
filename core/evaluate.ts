@@ -584,6 +584,12 @@ class Interpreter {
           return isNumbers(toned.values ?? null);
         };
         if (isNumbers(value) || (isPlainObject(value) && Object.values(value).every(isSeries))) return value;
+        // `[{name: "…", values: […], tone?}]`, the JS shape of the same thing (see seriesRecords).
+        const records = this.seriesRecords(value);
+        if (records !== undefined) {
+          this.diagnostics.report(arg.pos, `${label} was written as {name, values} records; read as {name: values} (or {name: {values, tone}})`, "warning");
+          return records;
+        }
         break;
       }
       case "function":
@@ -594,6 +600,34 @@ class Interpreter {
   }
 
   /** Flattens children: strings/numbers become Text nodes, null/false are dropped. */
+  /**
+   * `series` as records — `[{name: "Счетов", values: […], tone?: "good"}]`,
+   * or one `{name, values}` — which is how models name their series in
+   * JS style, where the language reads `{name: [numbers]}`. The object form
+   * the renderer and the markdown read, or undefined when the value is not
+   * that shape (a list of numbers, of lists, or an object with other keys).
+   * A name given twice gets a counter (the renderer keys series by name).
+   */
+  private seriesRecords(value: Value): Value | undefined {
+    const isNumbers = (item: Value) => isList(item) && item.every((n) => typeof n === "number" || n === null);
+    const items = isList(value) ? value : [value];
+    if (items.length === 0 || !items.every(isPlainObject)) return undefined;
+    const out: Record<string, Value> = {};
+    const names = new Set<string>();
+    for (const item of items) {
+      const record: PlainObject = item as PlainObject;
+      const values = record.values ?? null;
+      if (!isNumbers(values)) return undefined;
+      const base = typeof record.name === "string" && record.name !== "" ? record.name : "";
+      let name = base;
+      for (let n = 2; names.has(name); n++) name = `${base || "Series"} (${n})`;
+      names.add(name);
+      const tone = record.tone;
+      out[name] = typeof tone === "string" && tone !== "neutral" ? { values, tone } : values;
+    }
+    return out;
+  }
+
   /** Flattens children: strings/numbers become Text nodes, null/false are dropped, a bare action becomes a Button (see actionButton). */
   children(value: Value, pos: Pos, label: string, key: string): UiNode[] {
     const out: UiNode[] = [];
