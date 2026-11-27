@@ -74,12 +74,30 @@ export function quoteCloses(source: string, at: number): boolean {
 }
 
 /**
+ * Where a string literal may start in this language: after an opening
+ * bracket, a separator, an operator, or at the start of a line. A quote in
+ * one of these positions opens a literal of its own, whatever came before.
+ */
+const STRING_STARTERS = new Set(["(", "[", "{", ",", ":", "=", "?", "+", "-", "*", "/", "%", "<", ">", "&", "|", "!", ";"]);
+
+/** Whether the quote at `at` stands where a string literal starts (spaces and tabs aside). */
+function opensLiteral(source: string, at: number): boolean {
+  let j = at - 1;
+  while (j >= 0 && (source[j] === " " || source[j] === "\t" || source[j] === "\r")) j--;
+  return j < 0 || source[j] === "\n" || STRING_STARTERS.has(source[j]!);
+}
+
+/**
  * The index just past the quote that closes the string opened at `open`
  * (the quote's own index), or -1 when none does. The text between may span
  * lines and hold quotes of its own: models write a Mermaid source, a letter
- * or a prompt in double quotes with real line breaks and `A["label"]` inside,
- * and close a sentence early with `". Это…`. A backslash right before a
- * line break ends nothing (it is a stray one, as before).
+ * or a prompt in double quotes with real line breaks and quotes in the prose,
+ * and close a sentence early with `". Это…`. A quote is taken as text only
+ * when no literal starts there: one after `(`, `,`, `=`, at a line start and
+ * the like opens the next statement's string, so the first one was never
+ * closed and stays unterminated instead of swallowing what follows. A
+ * backslash right before a line break ends nothing (it is a stray one, as
+ * before).
  */
 export function stringEnd(source: string, open: number, quote: string): number {
   for (let j = open + 1; j < source.length; j++) {
@@ -89,7 +107,10 @@ export function stringEnd(source: string, open: number, quote: string): number {
       j++;
       continue;
     }
-    if (c === quote && quoteCloses(source, j)) return j + 1;
+    if (c === quote) {
+      if (quoteCloses(source, j)) return j + 1;
+      if (opensLiteral(source, j)) return -1;
+    }
   }
   return -1;
 }
