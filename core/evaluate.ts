@@ -14,6 +14,7 @@ import {
   EXPECTED,
   isPlaceholder,
   LAMBDA_METHODS,
+  readTone,
   stateMismatch,
   type Kind,
 } from "./validate";
@@ -569,6 +570,12 @@ class Interpreter {
         const values = param.values ?? [];
         if (typeof value === "string" && values.includes(value)) return value;
         const got = typeof value === "string" ? JSON.stringify(value) : describe(value);
+        // A computed tone the catalog does not name reads as the colour it plainly means (see readTone).
+        if (param.name === "tone" && typeof value === "string") {
+          const read = readTone(value, values);
+          this.diagnostics.report(arg.pos, `${label} ${got} is not one of ${values.join(", ")}; read as ${read}`, "warning");
+          return read;
+        }
         throw new RuntimeError(arg.pos, `${label} must be one of ${values.join(", ")}; got ${got}`);
       }
       case "list":
