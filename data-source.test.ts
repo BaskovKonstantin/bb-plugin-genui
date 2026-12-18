@@ -1,18 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { loadGalleryAsset, loadThreadAudio, loadThreadFile, loadThreadImage, MAX_AUDIO_BYTES, MAX_DATA_BYTES, MAX_IMAGE_BYTES } from "./data-source";
 
 const WORKSPACE = "/work/repo";
 const STORAGE = "/home/u/.bb/thread-storage/thr_1";
-
-/**
- * A path as this platform resolves it: the loader uses the host's path module
- * (win32 on Windows turns `/work/repo/x` into `D:\\work\\repo\\x`), so the
- * file table and the expected reads are keyed the same way on every platform.
- */
-const at = (given: string): string => path.resolve(given).replaceAll("\\", "/");
+const WINDOWS_WORKSPACE = "C:\\Users\\me\\repo";
+const WINDOWS_STORAGE = "C:\\Users\\me\\.bb\\thread-storage\\thr_1";
 
 /** A file as `files.read` returns it: text as UTF-8, binary as base64. */
 interface FakeFile {
@@ -21,18 +15,28 @@ interface FakeFile {
   sizeBytes?: number;
 }
 
-/** Just the SDK calls the loader makes, over an in-memory file table. */
-function fakeBb(given: Record<string, string | FakeFile>, reads: string[] = []): BbPluginApi {
-  const files = new Map(Object.entries(given).map(([name, file]) => [at(name), file]));
+interface FakeRoots {
+  workspace: string;
+  storage: string;
+  hostId?: string;
+  storageHostId?: string;
+}
+
+const POSIX_ROOTS: FakeRoots = { workspace: WORKSPACE, storage: STORAGE, hostId: "host_1" };
+
+/** Just the SDK calls the loader makes, over an in-memory file table keyed by host path. */
+function fakeBb(given: Record<string, string | FakeFile>, reads: string[] = [], roots: FakeRoots = POSIX_ROOTS): BbPluginApi {
+  const files = new Map(Object.entries(given));
+  const hostId = roots.hostId ?? "host_1";
   const sdk = {
     threads: {
-      get: async () => ({ id: "thr_1", environment: { id: "env_1", path: WORKSPACE, hostId: "host_1" } }),
-      storageLocation: async () => ({ storageRootPath: STORAGE, hostId: "host_1" }),
+      get: async () => ({ id: "thr_1", environment: { id: "env_1", path: roots.workspace, hostId } }),
+      storageLocation: async () => ({ storageRootPath: roots.storage, hostId: roots.storageHostId ?? hostId }),
     },
     files: {
-      read: async ({ path, rootPath }: { path: string; rootPath: string }) => {
-        reads.push(`${rootPath}|${at(path)}`);
-        const entry = files.get(at(path));
+      read: async ({ path, rootPath }: { path: string; rootPath: string; hostId?: string }) => {
+        reads.push(`${rootPath}|${path}`);
+        const entry = files.get(path);
         if (entry === undefined) throw Object.assign(new Error("missing"), { status: 404 });
         const file = typeof entry === "string" ? { content: entry } : entry;
         return {
@@ -56,7 +60,7 @@ describe("loadThreadFile", () => {
       ok: true,
       value: [{ name: "a", ms: 12 }],
     });
-    expect(reads).toEqual([`${WORKSPACE}|${at(`${WORKSPACE}/bench/results.json`)}`]);
+    expect(reads).toEqual([`${WORKSPACE}|${WORKSPACE}/bench/results.json`]);
   });
 
   it("reads $BB_THREAD_STORAGE paths from the thread storage root", async () => {
@@ -151,29 +155,25 @@ describe("loadThreadImage", () => {
 
   // Agents and their tools (Playwright, simulators) save screenshots to /tmp.
   // BB refuses a symlinked root, and macOS's /tmp links to /private/tmp.
-  it.skipIf(process.platform !== "darwin")(
-    "shows screenshots from /tmp through its real path on macOS",
-    // A symlinked /tmp is macOS's; win32 path.resolve gives `/private` and `/tmp` the current drive elsewhere.
-    async () => {
-      const reads: string[] = [];
-      const bb = fakeBb({ "/private/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
-      const read = bb.sdk.files.read;
-      bb.sdk.files.read = async (args) => {
-        if (args.rootPath === "/tmp") throw Object.assign(new Error('Root path "/tmp" must not be a symlink'), { status: 400 });
-        return read(args);
-      };
-      expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toEqual({ ok: true, dataUrl: "data:image/png;base64,AA==" });
-      expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/gone.png")).toEqual({ ok: false, error: "file not found" });
-      expect(reads).toEqual(["/private/tmp|/private/tmp/rs/shot.png", "/private/tmp|/private/tmp/rs/gone.png"]);
-    },
-  );
+  it("shows screenshots from /tmp through its real path on macOS", async () => {
+    const reads: string[] = [];
+    const bb = fakeBb({ "/private/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
+    const read = bb.sdk.files.read;
+    bb.sdk.files.read = async (args) => {
+      if (args.rootPath === "/tmp") throw Object.assign(new Error('Root path "/tmp" must not be a symlink'), { status: 400 });
+      return read(args);
+    };
+    expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toEqual({ ok: true, dataUrl: "data:image/png;base64,AA==" });
+    expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/gone.png")).toEqual({ ok: false, error: "file not found" });
+    expect(reads).toEqual(["/private/tmp|/private/tmp/rs/shot.png", "/private/tmp|/private/tmp/rs/gone.png"]);
+  });
 
   it("falls back to /tmp as written where there is no /private/tmp", async () => {
     const reads: string[] = [];
     const bb = fakeBb({ "/tmp/rs/shot.png": { content: "AA==", encoding: "base64" } }, reads);
     expect(await loadThreadImage(bb, "thr_1", "/tmp/rs/shot.png")).toMatchObject({ ok: true });
     expect(reads.map((read) => read.split("|")[0])).toEqual(["/private/tmp", "/tmp"]);
-    expect(reads[1]).toBe(`/tmp|${at("/tmp/rs/shot.png")}`);
+    expect(reads[1]).toBe("/tmp|/tmp/rs/shot.png");
   });
 
   it("only reads allowed image types", async () => {
@@ -192,6 +192,69 @@ describe("loadThreadImage", () => {
       error: expect.stringContaining("limit"),
     });
     expect(await loadThreadImage(bb, "thr_1", "gone.avif")).toEqual({ ok: false, error: "file not found" });
+  });
+});
+
+describe("thread files on hosts of another OS flavor", () => {
+  it("keeps a Linux thread's workspace and storage paths POSIX on a Windows BB server", async () => {
+    const reads: string[] = [];
+    const workspace = "/srv/homeserver/apps/radar";
+    const storage = "/home/kon/.bb-machines/x/thread-storage/thr_1";
+    const bb = fakeBb(
+      {
+        [`${workspace}/context/design-refs/A.png`]: { content: "AA==", encoding: "base64" },
+        [`${storage}/reports/daily-refs-A.png`]: { content: "AA==", encoding: "base64" },
+      },
+      reads,
+      { workspace, storage, hostId: "host_kb" },
+    );
+    expect(await loadThreadImage(bb, "thr_1", `${workspace}/context/design-refs/A.png`)).toMatchObject({ ok: true });
+    expect(await loadThreadImage(bb, "thr_1", "$BB_THREAD_STORAGE/reports/daily-refs-A.png")).toMatchObject({ ok: true });
+    expect(await loadThreadImage(bb, "thr_1", `${storage}/reports/daily-refs-A.png`)).toMatchObject({ ok: true });
+    expect(reads).toEqual([
+      `${workspace}|${workspace}/context/design-refs/A.png`,
+      `${storage}|${storage}/reports/daily-refs-A.png`,
+      `${storage}|${storage}/reports/daily-refs-A.png`,
+    ]);
+  });
+
+  it("resolves a Windows host's workspace, absolute and storage paths with backslashes", async () => {
+    const roots: FakeRoots = { workspace: WINDOWS_WORKSPACE, storage: WINDOWS_STORAGE, hostId: "host_win" };
+    const reads: string[] = [];
+    const bb = fakeBb(
+      {
+        [`${WINDOWS_WORKSPACE}\\bench\\results.json`]: '[{"name":"a","ms":12}]',
+        [`${WINDOWS_WORKSPACE}\\docs\\shot.PNG`]: { content: "iVBORw0KGgo=", encoding: "base64" },
+        [`${WINDOWS_STORAGE}\\chart.jpg`]: { content: "/9j/4AAQ", encoding: "base64" },
+      },
+      reads,
+      roots,
+    );
+    expect(await loadThreadFile(bb, "thr_1", "bench/results.json")).toEqual({ ok: true, value: [{ name: "a", ms: 12 }] });
+    expect(await loadThreadImage(bb, "thr_1", "docs/shot.PNG")).toEqual({ ok: true, dataUrl: "data:image/png;base64,iVBORw0KGgo=" });
+    expect(await loadThreadImage(bb, "thr_1", `${WINDOWS_WORKSPACE}\\docs\\shot.PNG`)).toEqual({
+      ok: true,
+      dataUrl: "data:image/png;base64,iVBORw0KGgo=",
+    });
+    expect(await loadThreadImage(bb, "thr_1", "$BB_THREAD_STORAGE/chart.jpg")).toEqual({
+      ok: true,
+      dataUrl: "data:image/jpeg;base64,/9j/4AAQ",
+    });
+    expect(reads).toEqual([
+      `${WINDOWS_WORKSPACE}|${WINDOWS_WORKSPACE}\\bench\\results.json`,
+      `${WINDOWS_WORKSPACE}|${WINDOWS_WORKSPACE}\\docs\\shot.PNG`,
+      `${WINDOWS_WORKSPACE}|${WINDOWS_WORKSPACE}\\docs\\shot.PNG`,
+      `${WINDOWS_STORAGE}|${WINDOWS_STORAGE}\\chart.jpg`,
+    ]);
+    expect(await loadThreadImage(bb, "thr_1", "..\\secrets.json")).toMatchObject({ ok: false });
+    expect(await loadThreadImage(bb, "thr_1", "/etc/logo.png")).toMatchObject({ ok: false });
+  });
+
+  it("does not send POSIX /tmp paths to a Windows host", async () => {
+    const reads: string[] = [];
+    const bb = fakeBb({}, reads, { workspace: WINDOWS_WORKSPACE, storage: WINDOWS_STORAGE, hostId: "host_win" });
+    expect(await loadThreadImage(bb, "thr_1", "/tmp/shot.png")).toMatchObject({ ok: false });
+    expect(reads).toEqual([]);
   });
 });
 

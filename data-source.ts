@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { parseDataFile, type LoadedData } from "./core";
 import { THREAD_STORAGE_PREFIX } from "./core/file-target";
+import { isHostPathWithin, normalizeHostPath, resolveHostPath } from "./core/host-path";
 
 export const MAX_DATA_BYTES = 2 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -24,13 +25,16 @@ interface Attempt {
  * The host's /tmp, where agents and their tools write screenshots and
  * reports. BB refuses a root that is a symlink, and macOS's /tmp is one (to
  * /private/tmp), so a /tmp path is read through /private/tmp first and as
- * written second (Linux, where /private/tmp doesn't exist).
+ * written second (Linux, where /private/tmp doesn't exist). Only the POSIX
+ * flavor has these roots.
  */
 function tempAttempts(target: string, hostId: string): Attempt[] {
-  if (contains("/private/tmp", target)) return [{ root: { path: "/private/tmp", hostId }, target }];
-  if (!contains("/tmp", target)) return [];
+  if (isHostPathWithin({ rootPath: "/private/tmp", candidatePath: target })) {
+    return [{ root: { path: "/private/tmp", hostId }, target }];
+  }
+  if (!isHostPathWithin({ rootPath: "/tmp", candidatePath: target })) return [];
   return [
-    { root: { path: "/private/tmp", hostId }, target: path.join("/private", target) },
+    { root: { path: "/private/tmp", hostId }, target: `/private${target}` },
     { root: { path: "/tmp", hostId }, target },
   ];
 }
@@ -119,21 +123,27 @@ async function readThreadFile(bb: BbPluginApi, threadId: string, requested: stri
   }
   // "$BB_THREAD_STORAGE/…" is the thread storage the agent writes artifacts
   // to; other relative paths are workspace paths; absolute paths must sit
-  // inside one of the two or in /tmp on the environment's host.
-  const inside = (root: Root | null, target: string): Attempt[] =>
-    root !== null && contains(root.path, target) ? [{ root, target }] : [];
+  // inside one of the two or in /tmp on the environment's host. Paths are
+  // resolved in the root's host flavor: the environment may be a POSIX host
+  // while this server runs on Windows.
+  const inside = (root: Root | null, requested: string): Attempt[] => {
+    if (root === null) return [];
+    const target = resolveHostPath({ rootPath: root.path, path: requested });
+    if (target === null || !isHostPathWithin({ rootPath: root.path, candidatePath: target })) return [];
+    return [{ root, target }];
+  };
   let attempts: Attempt[];
+  const absolute = normalizeHostPath(requested);
   if (requested.startsWith(THREAD_STORAGE_PREFIX)) {
-    const root = roots.storage;
-    attempts = root === null ? [] : inside(root, path.resolve(root.path, requested.slice(THREAD_STORAGE_PREFIX.length)));
-  } else if (path.isAbsolute(requested)) {
-    const target = path.resolve(requested);
-    const hostId = roots.workspace?.hostId ?? roots.storage?.hostId;
-    attempts = [...inside(roots.storage, target), ...inside(roots.workspace, target)].slice(0, 1);
-    if (attempts.length === 0 && hostId !== undefined) attempts = tempAttempts(target, hostId);
+    attempts = inside(roots.storage, requested.slice(THREAD_STORAGE_PREFIX.length));
+  } else if (absolute !== null) {
+    const hostRoot = roots.workspace ?? roots.storage;
+    attempts = [...inside(roots.storage, absolute), ...inside(roots.workspace, absolute)].slice(0, 1);
+    if (attempts.length === 0 && hostRoot !== null && normalizeHostPath(hostRoot.path)?.startsWith("/") === true) {
+      attempts = tempAttempts(absolute, hostRoot.hostId);
+    }
   } else {
-    const root = roots.workspace;
-    attempts = root === null ? [] : inside(root, path.resolve(root.path, requested));
+    attempts = inside(roots.workspace, requested);
   }
   if (attempts.length === 0) {
     return { ok: false, error: "only files in this thread's workspace, its thread storage or /tmp can be loaded" };

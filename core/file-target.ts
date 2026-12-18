@@ -3,7 +3,9 @@
 // `$BB_THREAD_STORAGE/…` and absolute paths inside the thread storage open in
 // the storage; relative paths and absolute paths inside the workspace open in
 // the workspace; absolute paths in the host's /tmp open on the host; any
-// other absolute path opens nothing.
+// other absolute path opens nothing. Absolute paths are host-flavored (POSIX
+// or Windows), like the roots they are compared against.
+import { getRelativeHostPath, isHostPathWithin, normalizeHostPath } from "./host-path";
 
 /** The prefix a spec uses for the thread's storage, where agents write artifacts. */
 export const THREAD_STORAGE_PREFIX = "$BB_THREAD_STORAGE/";
@@ -21,23 +23,11 @@ export interface FileRoots {
 
 const TEMP_ROOTS = ["/tmp", "/private/tmp"];
 
-/** An absolute POSIX path with `.` and `..` resolved, or null when `..` climbs above `/`. */
-function normalizeAbsolute(path: string): string | null {
-  const parts: string[] = [];
-  for (const part of path.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part !== "..") parts.push(part);
-    else if (parts.pop() === undefined) return null;
-  }
-  return `/${parts.join("/")}`;
-}
-
-/** `target` relative to `root` when it lies strictly inside it, else null. */
-function inside(root: string | null, target: string): string | null {
-  const base = root === null ? null : normalizeAbsolute(root);
-  if (base === null) return null;
-  const prefix = base === "/" ? "/" : `${base}/`;
-  return target.length > prefix.length && target.startsWith(prefix) ? target.slice(prefix.length) : null;
+/** `candidate` relative to `root` when it lies strictly inside it, else null. */
+function inside(root: string | null, candidate: string): string | null {
+  if (root === null) return null;
+  const relative = getRelativeHostPath({ rootPath: root, candidatePath: candidate });
+  return relative === null || relative === "" ? null : relative;
 }
 
 /** Where `requested` opens, or null when it is an absolute path outside every root a spec may read. */
@@ -45,13 +35,12 @@ export function fileOpenTarget(requested: string, roots: FileRoots): FileOpenTar
   if (requested.startsWith(THREAD_STORAGE_PREFIX)) {
     return { kind: "thread-storage", path: requested.slice(THREAD_STORAGE_PREFIX.length) };
   }
-  if (!requested.startsWith("/")) return { kind: "workspace", path: requested };
-  const target = normalizeAbsolute(requested);
-  if (target === null) return null;
+  const target = normalizeHostPath(requested);
+  if (target === null) return { kind: "workspace", path: requested };
   const inStorage = inside(roots.storage, target);
   if (inStorage !== null) return { kind: "thread-storage", path: inStorage };
   const inWorkspace = inside(roots.workspace, target);
   if (inWorkspace !== null) return { kind: "workspace", path: inWorkspace };
-  if (TEMP_ROOTS.some((root) => inside(root, target) !== null)) return { kind: "host", path: target };
+  if (TEMP_ROOTS.some((root) => isHostPathWithin({ rootPath: root, candidatePath: target }))) return { kind: "host", path: target };
   return null;
 }
