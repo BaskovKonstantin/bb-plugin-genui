@@ -44,9 +44,11 @@ describe("Concept: the loop's ring", () => {
     expect(arcSpans(0)).toEqual([{ from: 0, to: 360 }]);
   });
 
-  it("keeps the gap between 10 and 22 degrees however many items there are", () => {
+  it("keeps the gap between 10 and 22 degrees however many items there are, and narrows the arcs where it is tight", () => {
     expect(loopGap(2)).toBe(22);
     expect(loopGap(20)).toBe(10);
+    expect(loopStroke(18)).toBe(12);
+    expect(loopStroke(10)).toBe(9);
   });
 
   it("draws an arc from its first point, clockwise, in halves that end where a full turn started", () => {
@@ -62,21 +64,22 @@ describe("Concept: the loop's ring", () => {
     expect(polar(0, 0, 10, 180)).toEqual([0, 10]);
   });
 
-  it("draws an arrow that stays inside the gap past its arc's round cap, for every count", () => {
+  it("draws an arrow whose tip stops short of the next arc, for every count", () => {
     for (let count = 2; count <= 24; count++) {
       const gap = loopGap(count);
-      const stroke = loopStroke(gap);
-      const arrow = loopArrow(RING.radius, gap, stroke);
-      const reach = degreesOf(arrow) + degreesOf(stroke / 2);
-      expect(arrow, `${count} items`).toBeGreaterThanOrEqual(4);
-      expect(reach, `${count} items`).toBeLessThan(gap);
+      const arrow = loopArrow(RING.radius, gap);
+      expect(arrow, `${count} items`).toBeGreaterThanOrEqual(5);
+      expect(arrow, `${count} items`).toBeLessThanOrEqual(13);
+      expect(degreesOf(arrow), `${count} items`).toBeLessThan(gap);
     }
   });
 
-  it("writes an arrowhead as a closed triangle whose tip is clockwise of its base", () => {
+  it("writes an arrowhead wider than its stroke, pointing clockwise", () => {
     const [tipX, tipY] = polar(RING_CENTER, RING_CENTER, RING.radius, 90 + degreesOf(10));
     expect(tipY).toBeGreaterThan(RING_CENTER);
-    expect(arrowHead(RING_CENTER, RING_CENTER, RING.radius, 90, 10)).toBe(`M${tipX},${tipY} L162,96 L150,96 Z`);
+    expect(arrowHead(RING_CENTER, RING_CENTER, RING.radius, 90, 10, 12)).toBe(`M${tipX},${tipY} L165,96 L147,96 Z`);
+    // A thin stroke still gets a head it can read as one.
+    expect(arrowHead(RING_CENTER, RING_CENTER, RING.radius, 90, 5, 9)).toBe(`M${polar(96, 96, 60, 90 + degreesOf(5)).join(",")} L162.75,96 L149.25,96 Z`);
   });
 
   it("keeps every disc and part inside the ring's box, and the spokes clear of the hub", () => {

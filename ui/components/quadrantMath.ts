@@ -105,6 +105,8 @@ export interface Placed {
 }
 
 export const LABEL_HEIGHT = 14;
+/** Space between a bubble's edge and its label. */
+const LABEL_GAP = 6;
 
 /** About how wide one character of a label is at 11.5px: CJK double, Greek and Cyrillic a little wider. */
 function advance(character: string): number {
@@ -130,11 +132,13 @@ function inside(inner: Box, outer: Box): boolean {
 }
 
 /**
- * Where each label goes, in the order of `items`. Of four candidates (right
- * of its bubble, left, below, above) the first that stays inside `frame` and
- * clear of every bubble and of the labels already placed wins; items at the
- * top are placed first. When nothing is clear, the candidate that covers
- * least wins, so no label is ever dropped.
+ * Where each label goes, in the order of `items`. Of eight candidates
+ * (right of its bubble, left, below, above, then the four diagonals) the
+ * first that stays inside `frame` and clear of every bubble and of the
+ * labels already placed wins; items at the top are placed first. When
+ * nothing is clear, the candidate that covers least wins, and one that
+ * would leave the frame is pulled back inside, so no label is ever dropped
+ * or cut off.
  */
 export function placeLabels(items: readonly Placed[], frame: Box): readonly Label[] {
   const bubbles: Box[] = items.map((item) => ({ x: item.x - item.r, y: item.y - item.r, w: item.r * 2, h: item.r * 2 }));
@@ -143,12 +147,22 @@ export function placeLabels(items: readonly Placed[], frame: Box): readonly Labe
   const taken: Box[] = [];
   for (const { item, index } of order) {
     const w = labelWidth(item.label);
-    const gap = item.r + 4;
+    const gap = item.r + LABEL_GAP;
+    const left = item.x - gap - w;
+    const right = item.x + gap;
+    const below = item.y + gap;
+    const above = item.y - gap - LABEL_HEIGHT;
+    const middle = item.y - LABEL_HEIGHT / 2;
     const candidates: readonly Label[] = [
-      { x: item.x + gap, y: item.y - LABEL_HEIGHT / 2, w, h: LABEL_HEIGHT, anchor: "start" },
-      { x: item.x - gap - w, y: item.y - LABEL_HEIGHT / 2, w, h: LABEL_HEIGHT, anchor: "end" },
-      { x: item.x - w / 2, y: item.y + gap, w, h: LABEL_HEIGHT, anchor: "middle" },
-      { x: item.x - w / 2, y: item.y - gap - LABEL_HEIGHT, w, h: LABEL_HEIGHT, anchor: "middle" },
+      { x: right, y: middle, w, h: LABEL_HEIGHT, anchor: "start" },
+      { x: left, y: middle, w, h: LABEL_HEIGHT, anchor: "end" },
+      { x: item.x - w / 2, y: below, w, h: LABEL_HEIGHT, anchor: "middle" },
+      { x: item.x - w / 2, y: above, w, h: LABEL_HEIGHT, anchor: "middle" },
+      // The diagonals serve a bubble on an edge or in a corner of the frame.
+      { x: right - w, y: below, w, h: LABEL_HEIGHT, anchor: "end" },
+      { x: left, y: below, w, h: LABEL_HEIGHT, anchor: "start" },
+      { x: right - w, y: above, w, h: LABEL_HEIGHT, anchor: "end" },
+      { x: left, y: above, w, h: LABEL_HEIGHT, anchor: "start" },
     ];
     let best: Label = candidates[0]!;
     let bestCost = Number.POSITIVE_INFINITY;
@@ -160,8 +174,15 @@ export function placeLabels(items: readonly Placed[], frame: Box): readonly Labe
         bestCost = cost;
       }
     }
-    placed[index] = best;
-    taken.push(best);
+    placed[index] = inside(best, frame) ? best : pullInside(best, frame);
+    taken.push(placed[index]!);
   }
   return placed;
+}
+
+/** The label moved by the least amount that brings it wholly inside the frame. */
+function pullInside(label: Label, frame: Box): Label {
+  const shiftX = label.x < frame.x ? frame.x - label.x : Math.min(0, frame.x + frame.w - (label.x + label.w));
+  const shiftY = label.y < frame.y ? frame.y - label.y : Math.min(0, frame.y + frame.h - (label.y + label.h));
+  return shiftX === 0 && shiftY === 0 ? label : { ...label, x: label.x + shiftX, y: label.y + shiftY };
 }

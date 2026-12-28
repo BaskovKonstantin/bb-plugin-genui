@@ -121,6 +121,26 @@ describe("Quadrant: where the labels go", () => {
     }
   });
 
+  it("keeps a label whole for a bubble in a corner of the frame, clear of the bubble", () => {
+    const corners = [
+      [frame.x, frame.y],
+      [frame.x + frame.w, frame.y],
+      [frame.x, frame.y + frame.h],
+      [frame.x + frame.w, frame.y + frame.h],
+    ] as const;
+    for (const [x, y] of corners) {
+      const label = placeLabels([at(x, y, "Corner")], frame)[0]!;
+      expect(label.x, `${x},${y} left`).toBeGreaterThanOrEqual(frame.x);
+      expect(label.y, `${x},${y} top`).toBeGreaterThanOrEqual(frame.y);
+      expect(label.x + label.w, `${x},${y} right`).toBeLessThanOrEqual(frame.x + frame.w);
+      expect(label.y + label.h, `${x},${y} bottom`).toBeLessThanOrEqual(frame.y + frame.h);
+      const overBubble =
+        Math.min(label.x + label.w, x + EVEN_BUBBLE) > Math.max(label.x, x - EVEN_BUBBLE) &&
+        Math.min(label.y + label.h, y + EVEN_BUBBLE) > Math.max(label.y, y - EVEN_BUBBLE);
+      expect(overBubble, `${x},${y} clear of its bubble`).toBe(false);
+    }
+  });
+
   it("still places a label when nothing is clear, rather than dropping it", () => {
     const crowded = Array.from({ length: 12 }, (_, index) => at(frame.x + 20 + index * 2, frame.y + 20 + index, `Item ${index + 1}`));
     const labels = placeLabels(crowded, frame);

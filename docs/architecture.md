@@ -433,8 +433,9 @@ the instructions list it.
   disc is cut at three short lines and whole in the list, and more than
   eight tiers draw as layers, since that apex would be too narrow to
   number. A neutral item takes the accent, a toned one its status colour.
-  The ring, the arrowheads that stay in the gap past each arc's round cap
-  and the tiers are `ui/components/conceptMath.ts`. Quadrant places
+  The ring, each arc cut at its end and continued by an arrow wider than
+  the stroke that stops short of the next arc, and the tiers are in
+  `ui/components/conceptMath.ts`. Quadrant places
   `{label, x, y, size?, tone?}` on two axes that run from 0 to a round bound
   at or above the data (5 on a 1–5 score, 100 on a percentage; symmetric
   once an item is negative), with a dashed crosshair at their middle,

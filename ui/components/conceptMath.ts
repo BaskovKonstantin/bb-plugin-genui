@@ -86,21 +86,23 @@ export function loopStroke(gap: number): number {
 }
 
 /**
- * How long an arrow on a loop's ring is: with the round cap of the arc it
- * ends, it takes at most nine tenths of the gap before the next arc.
+ * How long an arrow on a loop's ring is: its tip stops a tenth of the gap
+ * short of the next arc, so the two never touch.
  */
-export function loopArrow(radius: number, gap: number, stroke: number): number {
-  return Math.max(4, Math.min(11, arcLength(gap * 0.9, radius) - stroke / 2));
+export function loopArrow(radius: number, gap: number): number {
+  return Math.min(13, Math.max(5, arcLength(gap * 0.9, radius) - 1));
 }
 
 /**
- * A filled triangle on the ring at `degrees`, pointing clockwise: its base
- * straddles the stroke an arc ends in.
+ * A filled triangle whose base is the cut end of an arc at `degrees` and
+ * whose tip points clockwise along the ring. Wider than the stroke, so it
+ * reads as an arrow and not as the arc's end.
  */
-export function arrowHead(cx: number, cy: number, radius: number, degrees: number, length: number): string {
+export function arrowHead(cx: number, cy: number, radius: number, degrees: number, length: number, stroke: number): string {
+  const half = Math.max(stroke * 0.75, length * 0.45);
   const [tx, ty] = polar(cx, cy, radius, degrees + degreesOf(length, radius));
-  const [ox, oy] = polar(cx, cy, radius + length * 0.6, degrees);
-  const [ix, iy] = polar(cx, cy, radius - length * 0.6, degrees);
+  const [ox, oy] = polar(cx, cy, radius + half, degrees);
+  const [ix, iy] = polar(cx, cy, radius - half, degrees);
   return `M${tx},${ty} L${ox},${oy} L${ix},${iy} Z`;
 }
 
@@ -181,5 +183,5 @@ export function tierDiscY(count: number, index: number, height: number): number 
  * reads as one shape that thins toward its base. With one tier it is whole.
  */
 export function tierOpacity(index: number, count: number): number {
-  return count <= 1 ? 0.9 : 0.9 - 0.58 * (index / (count - 1));
+  return count <= 1 ? 0.9 : 0.9 - 0.45 * (index / (count - 1));
 }

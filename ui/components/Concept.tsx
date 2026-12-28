@@ -48,12 +48,18 @@ const SETTLE: Entrance = { ...RISE, keyframes: [{ opacity: 0 }, { opacity: 1 }],
 
 function Arc({ d, color, width }: { d: string; color: string; width: number }) {
   const ref = useEntrance<SVGPathElement>(DRAW);
-  return <path ref={ref} d={d} pathLength={1} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" />;
+  // Cut at both ends: the arrow continues where the arc stops, and the start gets its round cap back.
+  return <path ref={ref} d={d} pathLength={1} fill="none" stroke={color} strokeWidth={width} strokeLinecap="butt" />;
 }
 
 function Arrow({ d, fill }: { d: string; fill: string }) {
   const ref = useEntrance<SVGPathElement>(SHOW);
   return <path ref={ref} d={d} fill={fill} />;
+}
+
+/** The round cap an arc gives up at its start, drawn in its place. */
+function Cap({ at, color, width }: { at: readonly [number, number]; color: string; width: number }) {
+  return <circle cx={at[0]} cy={at[1]} r={width / 2} fill={color} />;
 }
 
 /** A number on a disc: outlined in its ink over the page, or solid with the page's ink on it. */
@@ -104,16 +110,23 @@ const RING_BOX = { width: RING.size, height: RING.size, viewBox: `0 0 ${RING.siz
 function Loop({ items }: { readonly items: readonly ConceptItem[] }) {
   const spans = arcSpans(items.length);
   const width = loopStroke(loopGap(items.length));
-  const arrow = loopArrow(RING.radius, loopGap(items.length), width);
+  const arrow = loopArrow(RING.radius, loopGap(items.length));
   return (
     <svg {...RING_BOX} aria-hidden className="block shrink-0">
       {spans.map((span, index) => (
-        <Arc key={index} d={arcPath(RING_CENTER, RING_CENTER, RING.radius, span.from, span.to)} color={ink(items[index]!)} width={width} />
+        <g key={index}>
+          <Arc d={arcPath(RING_CENTER, RING_CENTER, RING.radius, span.from, span.to)} color={ink(items[index]!)} width={width} />
+          <Cap at={polar(RING_CENTER, RING_CENTER, RING.radius, span.from)} color={ink(items[index]!)} width={width} />
+        </g>
       ))}
       {items.length < 2
         ? null
         : spans.map((span, index) => (
-            <Arrow key={`arrow-${index}`} d={arrowHead(RING_CENTER, RING_CENTER, RING.radius, span.to, arrow)} fill={ink(items[index]!)} />
+            <Arrow
+              key={`arrow-${index}`}
+              d={arrowHead(RING_CENTER, RING_CENTER, RING.radius, span.to, arrow, width)}
+              fill={ink(items[index]!)}
+            />
           ))}
       {spans.map((span, index) => {
         const [x, y] = polar(RING_CENTER, RING_CENTER, DISC_RADIUS, (span.from + span.to) / 2);
@@ -296,13 +309,17 @@ export function Concept({ props }: { props: Props }) {
   const type: ConceptType = asked === "pyramid" && items.length > PYRAMID_LIMIT ? "layers" : asked;
   if (type === "layers") return <Layers items={items} />;
   return (
-    <div className="@container flex min-w-0 flex-col items-center gap-4 @sm:flex-row @sm:items-center">
-      {drawingOf(type, items)}
-      <div className="w-full min-w-0">
-        <Legend items={items} hub={type === "hub"} />
-        {type === "cycle" ? (
-          <p className="m-0 mt-2 text-[10.5px] leading-4 text-muted-foreground">Clockwise from the top</p>
-        ) : null}
+    // A container for the row's own breakpoint; inside it the drawing and its list go side by side from 384 px.
+    <div className="@container min-w-0">
+      <div className="flex min-w-0 flex-col items-center gap-4 @sm:flex-row @sm:items-start">
+        {drawingOf(type, items)}
+        {/* Its own container: the list takes two columns only once it is wide enough itself. */}
+        <div className="@container w-full min-w-0 @sm:w-auto @sm:flex-1">
+          <Legend items={items} hub={type === "hub"} />
+          {type === "cycle" ? (
+            <p className="m-0 mt-2 text-[10.5px] leading-4 text-muted-foreground">Clockwise from the top</p>
+          ) : null}
+        </div>
       </div>
     </div>
   );
