@@ -18,10 +18,18 @@ export interface ReadPoints {
   readonly problem: string | null;
 }
 
+/** A coordinate as a number: as written, or as the digits of a quoted one, which is how models write it at times. */
+function numeric(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 /**
  * The items. `label` names one (`name` and `title` are read too, since
- * models write them); a non-numeric x or y is reported against the first
- * item that lacks one, by its label.
+ * models write them); a coordinate that is not a number is reported against
+ * the first item that lacks one, by its label.
  */
 export function readPoints(value: Value | undefined): ReadPoints {
   if (!Array.isArray(value)) return { points: [], problem: null };
@@ -30,12 +38,13 @@ export function readPoints(value: Value | undefined): ReadPoints {
     const fields: Readonly<Record<string, unknown>> = isObject(item) ? item : {};
     const label =
       optionalText(fields.label) ?? optionalText(fields.name) ?? optionalText(fields.title) ?? `item ${index + 1}`;
-    const { x, y } = fields;
-    if (typeof x !== "number" || !Number.isFinite(x) || typeof y !== "number" || !Number.isFinite(y)) {
+    const x = numeric(fields.x);
+    const y = numeric(fields.y);
+    if (x === null || y === null) {
       const shown = (n: unknown): string => (typeof n === "string" ? `"${n}"` : String(n));
       return {
         points: [],
-        problem: `Quadrant needs a numeric x and y on ${label}: got x ${shown(x)}, y ${shown(y)}`,
+        problem: `Quadrant needs a numeric x and y on ${label}: got x ${shown(fields.x)}, y ${shown(fields.y)}`,
       };
     }
     const size = typeof fields.size === "number" && Number.isFinite(fields.size) && fields.size > 0 ? fields.size : null;

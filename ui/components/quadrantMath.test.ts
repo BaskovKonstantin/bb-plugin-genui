@@ -36,9 +36,16 @@ describe("Quadrant: reading its items", () => {
     expect(readPoints([{ x: 1, y: 2 }, { x: 3, y: 4 }]).points.map((point) => point.label)).toEqual(["item 1", "item 2"]);
   });
 
+  it("reads a quoted coordinate as the number it holds", () => {
+    expect(readPoints([{ label: "A", x: "6", y: " 9 " }, { label: "B", x: "2.5", y: "1e2" }]).points.map((point) => [point.x, point.y])).toEqual([
+      [6, 9],
+      [2.5, 100],
+    ]);
+  });
+
   it("reports the first item whose x or y is not a number, by its label and in its own terms", () => {
-    expect(readPoints([{ label: "A", x: 1, y: 2 }, { label: "B", x: "3", y: 4 }]).problem).toBe(
-      'Quadrant needs a numeric x and y on B: got x "3", y 4',
+    expect(readPoints([{ label: "A", x: 1, y: 2 }, { label: "B", x: "high", y: 4 }]).problem).toBe(
+      'Quadrant needs a numeric x and y on B: got x "high", y 4',
     );
     expect(readPoints([{ label: "C", x: 1 }]).problem).toBe("Quadrant needs a numeric x and y on C: got x 1, y undefined");
     expect(readPoints([{ label: "D", x: NaN, y: Infinity }]).problem).toBe("Quadrant needs a numeric x and y on D: got x NaN, y Infinity");

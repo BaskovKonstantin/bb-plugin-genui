@@ -158,7 +158,7 @@ function Hub({ items }: { readonly items: readonly ConceptItem[] }) {
           </g>
         );
       })}
-      <circle cx={RING_CENTER} cy={RING_CENTER} r={HUB_RADIUS} fill={TONE_STROKE.neutral} fillOpacity={0.16} />
+      <circle cx={RING_CENTER} cy={RING_CENTER} r={HUB_RADIUS} fill={ink(hub)} fillOpacity={0.16} />
       {lines.map((line, index) => (
         <text
           key={index}
@@ -167,7 +167,7 @@ function Hub({ items }: { readonly items: readonly ConceptItem[] }) {
           textAnchor="middle"
           fontSize={10}
           fontWeight={600}
-          fill={TONE_STROKE.neutral}
+          fill={ink(hub)}
         >
           {line}
         </text>
@@ -285,7 +285,7 @@ function Legend({ items, hub }: { items: readonly ConceptItem[]; hub: boolean })
   );
 }
 
-/** One of the four layouts of a Concept. */
+/** One of the drawn layouts of a Concept; layers are only their list. */
 function drawingOf(type: Exclude<ConceptType, "layers">, items: readonly ConceptItem[]) {
   switch (type) {
     case "cycle":
