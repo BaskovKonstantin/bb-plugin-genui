@@ -1,0 +1,9 @@
+Card("How a release reaches production", [
+  Concept("cycle", [
+    {title: "Build", detail: "Every merge to main"},
+    {title: "Test", detail: "The suite, then smoke on staging"},
+    {title: "Deploy", detail: "Rolling, one zone at a time"},
+    {title: "Observe", detail: "Errors and latency for an hour"},
+    {title: "Learn", detail: "Findings feed the next build", tone: "info"}
+  ])
+])

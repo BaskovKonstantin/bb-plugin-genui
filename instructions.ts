@@ -37,7 +37,7 @@ const actionList = Object.entries(ACTIONS)
 
 /** Groups in the first reference section; the rest are in UI_REFERENCE_MORE. */
 export const REFERENCE_GROUPS: readonly ComponentGroup[] = ["Layout", "Content", "Data", "Project"];
-export const REFERENCE_MORE_GROUPS: readonly ComponentGroup[] = ["Inputs", "Widgets", "Media", "Dev", "Manage", "3D"];
+export const REFERENCE_MORE_GROUPS: readonly ComponentGroup[] = ["Inputs", "Widgets", "Media", "Dev", "Manage", "Frameworks", "3D"];
 
 export const UI_REFERENCE = `# Inline UI reference
 The \`\`\`ui language used by the Inline UI section below.
@@ -123,7 +123,7 @@ Pick the component the content calls for:
 - a series → Chart; shares of a whole → SegmentedBar; a level against a limit → Gauge or Progress; key figures → Metric; activity per day → CalendarHeatmap; sizes → Treemap
 - a calculation or what-if → Slider or Stepper for the user's numbers, a result that recomputes live; items with amounts → EditableTable
 - options against criteria → Decision; work to approve first → Plan; items on several attributes → Table; products, places, people → Entity cards in a Grid
-- a flow, lifecycle or architecture → Diagram, details on key nodes; steps to follow → Walkthrough or Steps; dated events → Timeline; a schedule → Calendar; phases → Roadmap
+- a flow or architecture → Diagram, details on key nodes; steps to follow → Walkthrough or Steps; dated events → Timeline; a schedule → Calendar; phases → Roadmap
 - code → Snippet(path, from, to), never pasted; a change → Changes or Diff; a file tree → Tree; JSON → Json; fields → KeyValue
 - tool output → its component (see code work)
 - places or a route → Map; an image → Image, Hotspots on its parts, Compare for before/after; what no file shows → ImageSearch; pages you read → Sources
@@ -154,7 +154,7 @@ Card("Before I plan the export", [Form([
 Card("Caching", [Button("Use in memory"), Button("Use Redis")])
 \`\`\`
 ${MAP_EXAMPLE}
-Before you send: each table, series, flow, code excerpt, set of dates or places, and choice in the reply is a block; the prose gives the answer and the why.`;
+Before you send: each table, series, flow, diagram, code excerpt, set of dates or places, and choice in the reply is a block; the prose gives the answer and the why.`;
 
 /** While the webLookups setting is off, the Map example gives way to this line. */
 export const WEB_LOOKUPS_OFF =

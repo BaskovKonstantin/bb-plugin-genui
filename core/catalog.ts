@@ -64,7 +64,7 @@ export interface ComponentSpec {
 }
 
 /** Instruction-prompt grouping; one line per group. */
-export type ComponentGroup = "Layout" | "Content" | "Media" | "Data" | "Inputs" | "Widgets" | "Project" | "Dev" | "Manage" | "Evidence" | "3D";
+export type ComponentGroup = "Layout" | "Content" | "Media" | "Data" | "Inputs" | "Widgets" | "Project" | "Dev" | "Manage" | "Frameworks" | "Evidence" | "3D";
 
 export interface CatalogComponentSpec extends ComponentSpec {
   readonly group: ComponentGroup;
@@ -568,6 +568,24 @@ export const COMPONENTS = {
     group: "Dev",
     params: [{ name: "items", kind: "any" }, { name: "unit", kind: "string", optional: true }],
     summary: "sizes [{path, size}] or a Load()ed du/esbuild report",
+  },
+  // Frameworks: shapes that explain an idea rather than measure it.
+  Concept: {
+    group: "Frameworks",
+    params: [
+      { name: "type", kind: "enum", values: ["cycle", "layers", "pyramid", "hub"] },
+      { name: "items", kind: "list" },
+    ],
+    summary: "a loop, layers, a pyramid or a hub (first item: hub, apex or top); {title,detail?,tone?}",
+  },
+  Quadrant: {
+    group: "Frameworks",
+    params: [
+      { name: "items", kind: "list" },
+      { name: "x", kind: "string", optional: true },
+      { name: "y", kind: "string", optional: true },
+    ],
+    summary: "a 2×2 like impact vs effort; {label,x,y,size?,tone?}; x, y name the axes",
   },
   // Manage: planning and tracking, plus BB's own environments.
   Board: {

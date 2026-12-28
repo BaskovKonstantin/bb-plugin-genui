@@ -646,6 +646,47 @@ function blockBody(node: UiNode): string {
       return fence(inline(props.patch), "diff");
     case "Diagram":
       return diagramMarkdown(inline(props.mermaid), props.details);
+    case "Concept": {
+      const items = list(props.items).map((item) => fields(item, "title"));
+      const line = (entry: { readonly [key: string]: Value }, marker: string): string => {
+        const detail = inline(entry.detail);
+        return `${marker} ${inline(entry.title)}${detail === "" ? "" : ` — ${detail}`}`;
+      };
+      if (props.type === "hub") {
+        // A hub leads, then its parts, numbered as they are around it.
+        const [hub, ...parts] = items;
+        if (hub === undefined) return "Hub:";
+        const detail = inline(hub.detail);
+        return [
+          `Hub: **${inline(hub.title)}**${detail === "" ? "" : ` — ${detail}`}`,
+          ...parts.map((part, index) => line(part, `${index + 1}.`)),
+        ].join("\n");
+      }
+      const heads: Record<string, string> = {
+        cycle: "Loop, clockwise from the top",
+        layers: "Layers, top first",
+        pyramid: "Pyramid, apex first",
+      };
+      const head = typeof props.type === "string" && Object.hasOwn(heads, props.type) ? heads[props.type] : "Loop, clockwise from the top";
+      return [`${head}:`, ...items.map((item, index) => line(item, `${index + 1}.`))].join("\n");
+    }
+    case "Quadrant": {
+      // The items as a table: what each is on both axes.
+      const items = list(props.items);
+      if (items.length === 0) return "";
+      const axis = (name: Value | undefined, fallback: string): string => {
+        const shown = inline(name).trim();
+        return shown === "" ? fallback : shown;
+      };
+      return table(
+        ["Item", axis(props.x, "x"), axis(props.y, "y")],
+        items.map((item, index) => {
+          const point = fields(item, "label");
+          const label = [point.label, point.name, point.title].find((value) => typeof value === "string" && value !== "");
+          return [label ?? `item ${index + 1}`, point.x ?? "", point.y ?? ""];
+        }),
+      );
+    }
     case "File": {
       const line = inline(props.line);
       return `\`${inline(props.path)}${line === "" ? "" : `:${line}`}\``;

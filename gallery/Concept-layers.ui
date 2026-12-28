@@ -1,0 +1,8 @@
+Card("What a request passes through", [
+  Concept("layers", [
+    {title: "Client", detail: "Web, mobile and the CLI"},
+    {title: "Edge", detail: "Caddy terminates TLS and routes"},
+    {title: "Server", detail: "BB's host daemon and its plugins"},
+    {title: "Data", detail: "SQLite on each machine", tone: "warn"}
+  ])
+])

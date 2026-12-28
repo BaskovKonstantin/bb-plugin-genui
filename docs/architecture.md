@@ -423,6 +423,23 @@ the instructions list it.
   the user tunes), Estimate (three-point, P50/P80/P90), and Environments,
   which reads the project's checkouts and worktrees from BB: branch,
   threads, uncommitted changes, ahead/behind and pull request.
+- Frameworks, shapes that explain an idea rather than measure it.
+  Concept draws a list of titled items as a loop of numbered arcs, each
+  ending in an arrow into the next; as layers, one body sliced top to
+  bottom; as a pyramid, its first item the apex; or as a hub, its first item
+  at the centre and the rest around it on spokes. A loop, a hub and a
+  pyramid are a drawing with their items listed beside it (two columns from
+  384 px), so a long title never has to fit a shape: the hub's name on its
+  disc is cut at three short lines and whole in the list, and more than
+  eight tiers draw as layers, since that apex would be too narrow to
+  number. A neutral item takes the accent, a toned one its status colour.
+  The ring, the arrowheads that stay in the gap past each arc's round cap
+  and the tiers are `ui/components/conceptMath.ts`. Quadrant places
+  `{label, x, y, size?, tone?}` on two axes that run from 0 to a round bound
+  at or above the data (5 on a 1–5 score, 100 on a percentage; symmetric
+  once an item is negative), with a dashed crosshair at their middle,
+  bubbles by size and each label beside its bubble where it covers nothing
+  (`quadrantMath.ts`); `x` and `y` name the axes.
 - Evidence, drawn from the user's own BB history (claims without proof,
   visual parity disputes, wrong installed builds, speech errors):
   - Acceptance: criteria × conditions, each cell passed, failed, blocked,

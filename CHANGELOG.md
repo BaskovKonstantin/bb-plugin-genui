@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- **`Concept` and `Quadrant`, a Frameworks group.** `Concept("cycle", items)` draws a list of `{title, detail?, tone?}` as a loop of numbered arcs, each ending in an arrow into the next; `"layers"` as one body sliced top to bottom, `"pyramid"` with its first item at the apex, `"hub"` with its first item at the centre and the rest on spokes. `Quadrant(items, x: "Effort", y: "Impact")` places `{label, x, y, size?, tone?}` on two axes split by a crosshair at the middle of a round range, each label beside its bubble where it covers nothing. Both were shapes a reply could only show as a Mermaid flowchart or a table. They ride on `ui_examples`, whose section had room; the agent instructions lose only the word "lifecycle" from the Diagram line and gain "diagram" in the last. A pyramid of more than eight tiers draws as layers.
+
 - `map(list, f)`, `filter(list, f)`, `find(list, f)`, `some(list, f)` and `every(list, f)` as functions, for models that write them Python or JS style instead of the `list.map(f)` methods. They read exactly like the methods (the item and its index, the list cap, a component's own key per item), with a warning that shows the method spelling; the instructions keep teaching the methods.
 
 ### Fixed
