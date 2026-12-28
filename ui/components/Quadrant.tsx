@@ -8,7 +8,7 @@ import { formatNumber, optionalText } from "../values";
 import { ChartTooltip, TONE_STROKE, TooltipRow, useWidth } from "./chartKit";
 import { ErrorLine } from "./display";
 import { useEntrance, type Entrance } from "./motion";
-import { bubbleRadius, domain, LABEL_HEIGHT, placeLabels, readPoints } from "./quadrantMath";
+import { axisName, bubbleRadius, domain, LABEL_HEIGHT, placeLabels, readPoints } from "./quadrantMath";
 
 const PAD = { left: 36, top: 24, right: 16, bottom: 38 } as const;
 const PLOT_HEIGHT = 236;
@@ -65,9 +65,9 @@ export function Quadrant({ props }: { props: Props }) {
   const [frame, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const { points, problem } = readPoints(props.items);
-  // What grows to the right and upward, as the caller names them.
-  const xName = optionalText(props.x)?.trim() ?? "";
-  const yName = optionalText(props.y)?.trim() ?? "";
+  // What grows to the right and upward, as the caller names them (the drawing adds the arrows).
+  const xName = axisName(optionalText(props.x) ?? "");
+  const yName = axisName(optionalText(props.y) ?? "");
   if (problem !== null) return <ErrorLine message={problem} />;
   if (points.length === 0) return <ErrorLine message="Quadrant needs items: [{label, x, y, size?, tone?}]" />;
 

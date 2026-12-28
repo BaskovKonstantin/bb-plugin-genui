@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Arrows on `Quadrant`'s axis names.** The first time a model used the component unprompted it wrote `y: "Влияние →"`, and the drawing adds its own arrows: `↑ Влияние →`, and `Усилие → →` on the other axis. An axis name now drops the arrows a caller adds.
 - **Thread files on another OS.** `Image()`, `Load()` and `Snippet()` resolved paths with the BB server's own path module, so on a Windows server a Linux thread's `/srv/…` became `C:\srv\…` and `$BB_THREAD_STORAGE/…` became a drive path; the environment's host answered `HTTP 400: Path must be absolute`. Paths now resolve and stay confined in the root's host flavor (POSIX, Windows drive or UNC), for reads, `check_ui` and file previews alike.
 - **A named argument written as an assignment.** `Table(columns = ["Кто"], rows = [["да"]])`, `Callout("…", "info", title="Бэкапы")` and `{title = "Первый шаг"}` used to fail with `expected `,` or `)` to close `(` … found `=`. They are read as `name: value` (and `key: value`), with a warning that shows the spelling.
 - A tool fix's patch in `Findings` (*Fix this*, *Fix all*) is written with LF lines whatever the file's own line endings; a file saved on Windows used to get a patch whose context lines ended in `\r\n` and whose inserted lines in `\n`. The test suite also runs clean on a Windows checkout now (paths resolved with the host's `path`, a CRLF-tolerant fixture read).
