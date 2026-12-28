@@ -3,6 +3,7 @@ import {
   BUBBLE,
   EVEN_BUBBLE,
   LABEL_HEIGHT,
+  axisName,
   bubbleRadius,
   domain,
   labelWidth,
@@ -50,6 +51,15 @@ describe("Quadrant: reading its items", () => {
 });
 
 describe("Quadrant: its axes", () => {
+  it("takes an axis name without the arrows a caller adds, since the drawing has its own", () => {
+    // As a model wrote it the first time it used the component unprompted.
+    expect(axisName("Усилие →")).toBe("Усилие");
+    expect(axisName("  ↑ Влияние ↓")).toBe("Влияние");
+    expect(axisName("→")).toBe("");
+    // Angle brackets are not arrows: a name keeps them.
+    expect(axisName("A < B > C")).toBe("A < B > C");
+  });
+
   it("ends each axis at the round number at or above the data", () => {
     expect([0.3, 1, 3, 5, 7, 80, 100, 600, 1000, 2500].map(niceBound)).toEqual([0.5, 1, 5, 5, 10, 100, 100, 1000, 1000, 5000]);
     expect(niceBound(0)).toBe(1);

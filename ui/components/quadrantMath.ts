@@ -44,6 +44,11 @@ export function readPoints(value: Value | undefined): ReadPoints {
   return { points, problem: null };
 }
 
+/** A label of an axis as the caller names it, without the arrows it may add: the drawing has its own. */
+export function axisName(value: string): string {
+  return value.trim().replace(/^[↑→←↓⇧⇩]+\s*|\s*[↑→←↓⇧⇩]+$/g, "").trim();
+}
+
 /** The smallest of 1, 2, 5 and 10 times a power of ten that is at or above `max`. */
 export function niceBound(max: number): number {
   if (!(max > 0) || !Number.isFinite(max)) return 1;
