@@ -1,0 +1,9 @@
+Card("What the gateway connects", [
+  Concept("hub", [
+    {title: "BB gateway"},
+    {title: "Agents", detail: "Threads and their workers"},
+    {title: "Plugins", detail: "Tools and panels"},
+    {title: "Devices", detail: "Relay and direct routes"},
+    {title: "Storage", detail: "The vault and thread files", tone: "warn"}
+  ])
+])

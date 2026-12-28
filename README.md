@@ -81,6 +81,10 @@ BB shows a card with a plan switch, a seat slider and a live total. Moving the s
     <td>Board · Roadmap · Status · Plan · Decision · Estimate · Environments</td>
   </tr>
   <tr>
+    <td><b>Frameworks</b></td>
+    <td>Concept (a loop, layers, a pyramid or a hub) · Quadrant (a 2×2 such as impact vs effort)</td>
+  </tr>
+  <tr>
     <td><b>Evidence</b></td>
     <td>Acceptance · Compare · Transcript · Provenance</td>
   </tr>

@@ -90,3 +90,28 @@ describe("toMarkdown: charts and meters", () => {
     expect(out).toContain("| Jan 2026 | 21 | 9 | 2026-01-24 (4) |\n| Feb 2026 | 59 | 23 | 2026-02-03 (4) |");
   });
 });
+
+describe("toMarkdown: frameworks", () => {
+  it("Concept is a numbered list under the shape's name, with each item's detail after it", () => {
+    expect(markdown('Concept("cycle", [{title: "Build", detail: "On merge"}, {title: "Ship"}])')).toBe(
+      "Loop, clockwise from the top:\n1. Build — On merge\n2. Ship",
+    );
+    expect(markdown('Concept("layers", ["Client", "Edge", "Data"])')).toBe("Layers, top first:\n1. Client\n2. Edge\n3. Data");
+    expect(markdown('Concept("pyramid", ["Perform", "Basics"])')).toBe("Pyramid, apex first:\n1. Perform\n2. Basics");
+  });
+
+  it("a hub leads its list, and its parts follow numbered as they are around it", () => {
+    expect(markdown('Concept("hub", [{title: "Gateway", detail: "One entry point"}, {title: "Agents"}, {title: "Plugins"}])')).toBe(
+      "Hub: **Gateway** — One entry point\n1. Agents\n2. Plugins",
+    );
+    expect(markdown('Concept("hub", [])')).toBe("Hub:");
+  });
+
+  it("Quadrant is a table of what each item is on both axes", () => {
+    expect(markdown('Quadrant([{label: "Slow start", x: 6, y: 9, size: 40}, {name: "Typo", x: 1, y: 1}], x: "Effort", y: "Impact")')).toBe(
+      "| Item | Effort | Impact |\n| --- | --- | --- |\n| Slow start | 6 | 9 |\n| Typo | 1 | 1 |",
+    );
+    expect(markdown('Quadrant([{label: "A", x: 1, y: 2}])')).toBe("| Item | x | y |\n| --- | --- | --- |\n| A | 1 | 2 |");
+    expect(markdown("Quadrant([])")).toBe("");
+  });
+});

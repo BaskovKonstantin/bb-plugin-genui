@@ -11,6 +11,7 @@ import { Benchmark } from "./components/Benchmark";
 import { Chart, Sparkline } from "./components/Chart";
 import { Changes } from "./components/changes";
 import { Code, Diagram, Diff, Snippet } from "./components/code";
+import { Concept } from "./components/Concept";
 import { Commits } from "./components/commits";
 import { Compare } from "./components/Compare";
 import { Carousel, FollowUps, OptionCards, Swatches } from "./components/choose";
@@ -34,6 +35,7 @@ import { Gauge, SegmentedBar } from "./components/meters";
 import { Image } from "./components/media";
 import { Pipeline } from "./components/Pipeline";
 import { Provenance } from "./components/Provenance";
+import { Quadrant } from "./components/Quadrant";
 import { PullRequest } from "./components/pullRequest";
 import { Entity, Hotspots, Sources } from "./components/references";
 import { SourceLine } from "./components/source";
@@ -143,6 +145,8 @@ const RENDERERS = {
   Board,
   Roadmap,
   Status,
+  Concept,
+  Quadrant,
   Findings,
   Coverage,
   Pipeline,

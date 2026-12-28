@@ -1,0 +1,8 @@
+Card("Where an hour of practice goes", [
+  Concept("pyramid", [
+    {title: "Perform", detail: "The match or the talk"},
+    {title: "Rehearse", detail: "Full runs under real conditions"},
+    {title: "Drill", detail: "The two or three hardest parts"},
+    {title: "Basics", detail: "Warm-up, scales, footwork"}
+  ])
+])
