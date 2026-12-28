@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **A loop finds `Concept`.** The first prompt about a lifecycle that ran after the component shipped reached for an animated scene instead: the agent's shape list said nothing about loops, and it had just lost the word "lifecycle" from its Diagram line. It now reads `a loop or lifecycle → Concept`, paid for by three shorter phrases that change no guidance.
 - **Arrows on `Quadrant`'s axis names.** The first time a model used the component unprompted it wrote `y: "Влияние →"`, and the drawing adds its own arrows: `↑ Влияние →`, and `Усилие → →` on the other axis. An axis name now drops the arrows a caller adds.
 - **Thread files on another OS.** `Image()`, `Load()` and `Snippet()` resolved paths with the BB server's own path module, so on a Windows server a Linux thread's `/srv/…` became `C:\srv\…` and `$BB_THREAD_STORAGE/…` became a drive path; the environment's host answered `HTTP 400: Path must be absolute`. Paths now resolve and stay confined in the root's host flavor (POSIX, Windows drive or UNC), for reads, `check_ui` and file previews alike.
 - **A named argument written as an assignment.** `Table(columns = ["Кто"], rows = [["да"]])`, `Callout("…", "info", title="Бэкапы")` and `{title = "Первый шаг"}` used to fail with `expected `,` or `)` to close `(` … found `=`. They are read as `name: value` (and `key: value`), with a warning that shows the spelling.

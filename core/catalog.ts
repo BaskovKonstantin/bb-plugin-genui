@@ -576,7 +576,7 @@ export const COMPONENTS = {
       { name: "type", kind: "enum", values: ["cycle", "layers", "pyramid", "hub"] },
       { name: "items", kind: "list" },
     ],
-    summary: "a loop, layers, a pyramid or a hub (first item: hub, apex or top); {title,detail?,tone?}",
+    summary: "a loop or lifecycle, layers, a pyramid, a hub (first item: hub, apex, top); {title,detail?,tone?}",
   },
   Quadrant: {
     group: "Frameworks",
@@ -585,7 +585,7 @@ export const COMPONENTS = {
       { name: "x", kind: "string", optional: true },
       { name: "y", kind: "string", optional: true },
     ],
-    summary: "a 2×2 like impact vs effort; {label,x,y,size?,tone?}; x, y name the axes",
+    summary: "a 2×2 like impact vs effort; {label,x,y,size?,tone?}; x, y: axis names",
   },
   // Manage: planning and tracking, plus BB's own environments.
   Board: {

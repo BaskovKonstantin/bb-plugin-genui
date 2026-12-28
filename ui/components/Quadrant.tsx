@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { Props } from "../values";
 import { formatNumber, optionalText } from "../values";
-import { ChartTooltip, TONE_STROKE, TooltipRow, useWidth } from "./chartKit";
+import { ChartTooltip, TONE_STROKE, TooltipRow, mouseLeave, useWidth } from "./chartKit";
 import { ErrorLine } from "./display";
 import { useEntrance, type Entrance } from "./motion";
 import { axisName, bubbleRadius, domain, LABEL_HEIGHT, placeLabels, readPoints } from "./quadrantMath";
@@ -27,6 +27,7 @@ function Bubble({
   active,
   onEnter,
   onLeave,
+  onPoint,
 }: {
   cx: number;
   cy: number;
@@ -36,6 +37,7 @@ function Bubble({
   active: boolean;
   onEnter: () => void;
   onLeave: () => void;
+  onPoint: () => void;
 }) {
   const ref = useEntrance<SVGCircleElement>(POP);
   return (
@@ -54,7 +56,8 @@ function Bubble({
       className="cursor-default outline-none transition-[fill-opacity,stroke-width] duration-150 motion-reduce:transition-none"
       style={{ transformBox: "fill-box", transformOrigin: "center" }}
       onPointerEnter={onEnter}
-      onPointerLeave={onLeave}
+      // A tap opens the readout and must not close it at once as the finger leaves.
+      onPointerLeave={mouseLeave(onPoint)}
       onFocus={onEnter}
       onBlur={onLeave}
     />
@@ -81,8 +84,10 @@ export function Quadrant({ props }: { props: Props }) {
   const largest = Math.max(0, ...points.map((point) => point.size ?? 0));
   const bubbles = points.map((point) => ({ x: px(point.x), y: py(point.y), r: bubbleRadius(point.size, largest), label: point.label }));
   const labels = placeLabels(bubbles, plot);
-  // The item a pointer or a focus rests on, and where its bubble is.
-  const focus = active === null ? null : { point: points[active]!, bubble: bubbles[active]! };
+  // The item a pointer or a focus rests on, and where its bubble is. The list may have
+  // grown shorter since it came to rest there, so the item is looked up, not assumed.
+  const rested = active === null ? undefined : { point: points[active], bubble: bubbles[active] };
+  const focus = rested?.point === undefined || rested.bubble === undefined ? null : rested;
   const xEnd = plot.x + plot.w;
 
   return (
@@ -134,6 +139,7 @@ export function Quadrant({ props }: { props: Props }) {
                 active={active === index}
                 onEnter={() => setActive(index)}
                 onLeave={() => setActive((current) => (current === index ? null : current))}
+                onPoint={() => setActive(null)}
               />
             ))}
             {points.map((point, index) => {
