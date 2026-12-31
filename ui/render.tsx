@@ -36,6 +36,8 @@ import { Image } from "./components/media";
 import { Pipeline } from "./components/Pipeline";
 import { Provenance } from "./components/Provenance";
 import { Quadrant } from "./components/Quadrant";
+import { FourBox, Fishbone, MindMap } from "./components/shapesIdeas";
+import { Sankey, Breakdown, WordCloud } from "./components/shapesData";
 import { PullRequest } from "./components/pullRequest";
 import { Entity, Hotspots, Sources } from "./components/references";
 import { SourceLine } from "./components/source";
@@ -147,6 +149,12 @@ const RENDERERS = {
   Status,
   Concept,
   Quadrant,
+  FourBox,
+  Breakdown,
+  WordCloud,
+  MindMap,
+  Sankey,
+  Fishbone,
   Findings,
   Coverage,
   Pipeline,

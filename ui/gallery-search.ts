@@ -15,6 +15,7 @@ export const GALLERY_GROUPS: readonly ComponentGroup[] = [
   "Dev",
   "Manage",
   "Frameworks",
+  "Shapes",
   "Evidence",
   "3D",
 ];

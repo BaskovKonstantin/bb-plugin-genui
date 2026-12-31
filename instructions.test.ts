@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, COMPONENTS } from "./core/catalog";
+import { ACTIONS, COMPONENTS, type CatalogComponentSpec } from "./core/catalog";
 import { collectLoads, compile, dataKey, evaluate, formatDiagnostics, initialState, type LoadedData } from "./core";
 import {
   AGENT_INSTRUCTIONS,
@@ -7,18 +7,23 @@ import {
   CODE_WORK_INSTRUCTIONS,
   UI_REFERENCE,
   UI_REFERENCE_MORE,
+  UI_REFERENCE_WIDE,
+  WIDE_SECTION_MAX_CHARS,
   WEB_LOOKUPS_OFF,
 } from "./instructions";
 
 describe("agent instructions", () => {
   // BB refuses a tool whose instructions pass 4096 characters (the plugin then
-  // fails to load) and truncates the configure and contributed sections there.
-  it("fit BB's 4096-character cap per section", () => {
-    expect(AGENT_INSTRUCTIONS.length).toBeLessThanOrEqual(4096);
-    expect(AGENT_INSTRUCTIONS_WEB_OFF.length).toBeLessThanOrEqual(4096);
-    expect(CODE_WORK_INSTRUCTIONS.length).toBeLessThanOrEqual(4096);
+  // fails to load); a section the plugin configures or contributes it trims
+  // at 32,768 (WIDE_SECTION_MAX_CHARS).
+  it("fit BB's caps: 4096 characters for a tool's instructions, more for a contributed section", () => {
     expect(UI_REFERENCE.length).toBeLessThanOrEqual(4096);
     expect(UI_REFERENCE_MORE.length).toBeLessThanOrEqual(4096);
+    for (const section of [AGENT_INSTRUCTIONS, AGENT_INSTRUCTIONS_WEB_OFF, CODE_WORK_INSTRUCTIONS, UI_REFERENCE_WIDE]) {
+      expect(section.length, section.slice(0, 40)).toBeLessThanOrEqual(WIDE_SECTION_MAX_CHARS);
+    }
+    // Both contributed sections travel as one string, under one cap.
+    expect(`${CODE_WORK_INSTRUCTIONS}\n\n${UI_REFERENCE_WIDE}`.length).toBeLessThanOrEqual(WIDE_SECTION_MAX_CHARS);
   });
 
   // A replace that silently matches nothing would keep teaching Map while lookups are off.
@@ -29,9 +34,22 @@ describe("agent instructions", () => {
 
   // The Evidence group's signatures ride on the code-work section, which every session that gets the references also gets.
   it("list every component and action the parser accepts", () => {
-    const reference = `${UI_REFERENCE}\n${UI_REFERENCE_MORE}\n${CODE_WORK_INSTRUCTIONS}`;
+    const reference = `${UI_REFERENCE}\n${UI_REFERENCE_MORE}\n${UI_REFERENCE_WIDE}\n${CODE_WORK_INSTRUCTIONS}`;
     for (const name of [...Object.keys(COMPONENTS), ...Object.keys(ACTIONS)]) {
       expect(reference, name).toContain(`${name}(`);
+    }
+  });
+
+  // The wide section teaches by example: each must compile and render without errors.
+  it("compile every worked example the wide reference shows", () => {
+    for (const name of Object.keys(COMPONENTS) as (keyof typeof COMPONENTS)[]) {
+      const spec: CatalogComponentSpec = COMPONENTS[name];
+      const example = spec.example;
+      if (example === undefined) continue;
+      const compiled = compile(example);
+      expect(formatDiagnostics(compiled.diagnostics), example).toBe("");
+      const { diagnostics } = evaluate(compiled.program!, initialState(compiled.program!), new Map());
+      expect(diagnostics, example).toEqual([]);
     }
   });
 

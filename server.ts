@@ -48,7 +48,7 @@ import {
   type EnvironmentsResult,
 } from "./core/project";
 import { examplesReport } from "./examples";
-import { AGENT_INSTRUCTIONS, AGENT_INSTRUCTIONS_WEB_OFF, CODE_WORK_INSTRUCTIONS, UI_REFERENCE, UI_REFERENCE_MORE } from "./instructions";
+import { AGENT_INSTRUCTIONS, AGENT_INSTRUCTIONS_WEB_OFF, CODE_WORK_INSTRUCTIONS, UI_REFERENCE, UI_REFERENCE_MORE, UI_REFERENCE_WIDE } from "./instructions";
 import { foundImageSchema, wikiPhotoSchema } from "./web/commons";
 import { locatedSchema } from "./web/geocode";
 import { createWebLookups, MAX_TILE_ZOOM } from "./web/lookups";
@@ -299,7 +299,10 @@ export default async function plugin(bb: BbPluginApi) {
     const instructions = web.isOn() ? AGENT_INSTRUCTIONS : AGENT_INSTRUCTIONS_WEB_OFF;
     return { tools: ["check_ui", "ui_examples"], skills: [], instructions };
   });
-  bb.agents.contributeInstructions(({ threadId }) => (personThreads.has(threadId) ? CODE_WORK_INSTRUCTIONS : null));
+  // The wide reference rides on the same contribution as the code-work
+  // section, after it: the section a session already knew stays byte for byte
+  // where it was, and the new shapes follow it.
+  bb.agents.contributeInstructions(({ threadId }) => (personThreads.has(threadId) ? `${CODE_WORK_INSTRUCTIONS}\n\n${UI_REFERENCE_WIDE}` : null));
 
   bb.rpc.register(rpcContract, {
     async get_ui({ id }) {

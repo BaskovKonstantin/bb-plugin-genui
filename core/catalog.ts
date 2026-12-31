@@ -61,10 +61,18 @@ export interface ComponentSpec {
   readonly params: readonly ParamSpec[];
   /** Guidance for the agent instructions, only where the signature alone would mislead. */
   readonly summary?: string;
+  /**
+   * What the data looks like and when to reach for the component, for the
+   * wide reference section (`UI_REFERENCE_WIDE`); the capped sections list
+   * only the signature and summary.
+   */
+  readonly notes?: string;
+  /** A worked call the wide reference shows; `instructions.test.ts` compiles it. */
+  readonly example?: string;
 }
 
 /** Instruction-prompt grouping; one line per group. */
-export type ComponentGroup = "Layout" | "Content" | "Media" | "Data" | "Inputs" | "Widgets" | "Project" | "Dev" | "Manage" | "Frameworks" | "Evidence" | "3D";
+export type ComponentGroup = "Layout" | "Content" | "Media" | "Data" | "Inputs" | "Widgets" | "Project" | "Dev" | "Manage" | "Frameworks" | "Shapes" | "Evidence" | "3D";
 
 export interface CatalogComponentSpec extends ComponentSpec {
   readonly group: ComponentGroup;
@@ -586,6 +594,73 @@ export const COMPONENTS = {
       { name: "y", kind: "string", optional: true },
     ],
     summary: "a 2×2 like impact vs effort; {label,x,y,size?,tone?}; x, y: axis names",
+  },
+  // Shapes: more ways to show data and ideas. Their signatures ride on the
+  // wide reference section, where each has room for a worked example.
+  FourBox: {
+    group: "Shapes",
+    params: [
+      { name: "cells", kind: "list" },
+      { name: "x", kind: "string", optional: true },
+      { name: "y", kind: "string", optional: true },
+    ],
+    summary: "a 2×2 of lists, read top-left, top-right, bottom-left, bottom-right",
+    notes:
+      "Each cell is {title, items: [text, …], tone?}; x and y name what grows to the right and upward. For SWOT, urgent vs important, pros and cons, before vs after.",
+    example:
+      'FourBox([{title: "Strengths", items: ["Loyal users", "Own delivery"]}, {title: "Weaknesses", items: ["High acquisition cost"]}, {title: "Opportunities", items: ["Office lunches"]}, {title: "Threats", items: ["New rivals"]}], x: "Helpful", y: "Internal")',
+  },
+  Breakdown: {
+    group: "Shapes",
+    params: [
+      { name: "items", kind: "list" },
+      { name: "unit", kind: "string", optional: true },
+    ],
+    summary: "parts of a total, in order: a value below 0 falls; total: true stands for the running sum",
+    notes:
+      "Each item is {label, value, total?}. For what added to and took from a total: a bill, a delay, a budget.",
+    example:
+      'Breakdown([{label: "Plan", value: 100, total: true}, {label: "Ads", value: 40}, {label: "Refunds", value: -25}, {label: "Actual", value: 0, total: true}], unit: "k")',
+  },
+  WordCloud: {
+    group: "Shapes",
+    params: [{ name: "words", kind: "any" }],
+    summary: "words sized by weight; the heaviest 60 are drawn",
+    notes: "words: [{word, value}] or {word: value}. For what a text, a log or a list is mostly about.",
+    example: 'WordCloud([{word: "delay", value: 42}, {word: "cache", value: 31}, {word: "retry", value: 12}])',
+  },
+  MindMap: {
+    group: "Shapes",
+    params: [{ name: "items", kind: "list" }],
+    summary: "a topic and its branches, left to right: one root with children",
+    notes:
+      "Items are {label, children: [...]} nested up to four deep; a bare string is a label. To break a subject into branches.",
+    example:
+      'MindMap([{label: "Release", children: [{label: "Build", children: [{label: "Merge"}, {label: "Tag"}]}, {label: "Test", children: [{label: "Smoke"}]}]}])',
+  },
+  Sankey: {
+    group: "Shapes",
+    params: [
+      { name: "links", kind: "list" },
+      { name: "unit", kind: "string", optional: true },
+    ],
+    summary: "amounts flowing between named stages: each link is {from, to, value}",
+    notes:
+      "The stages are named in the links and placed left to right in the order of the flow. For where a budget, a time budget or traffic goes.",
+    example:
+      'Sankey([{from: "Budget", to: "Team A", value: 60}, {from: "Budget", to: "Team B", value: 40}, {from: "Team A", to: "Infra", value: 20}])',
+  },
+  Fishbone: {
+    group: "Shapes",
+    params: [
+      { name: "effect", kind: "string" },
+      { name: "causes", kind: "list" },
+    ],
+    summary: "a problem at the head and its causes on bones: each is {label, causes: [text, …]}",
+    notes:
+      "Up to six categories of at most four causes. To lay out why something went wrong (an Ishikawa diagram).",
+    example:
+      'Fishbone("Checkout is slow", [{label: "Network", causes: ["No CDN", "Large bundle"]}, {label: "Code", causes: ["N+1 queries", "No cache"]}, {label: "Data", causes: ["Cold indexes"]}])',
   },
   // Manage: planning and tracking, plus BB's own environments.
   Board: {

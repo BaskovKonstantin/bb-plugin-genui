@@ -115,3 +115,34 @@ describe("toMarkdown: frameworks", () => {
     expect(markdown("Quadrant([])")).toBe("");
   });
 });
+
+describe("toMarkdown: shapes", () => {
+  it("FourBox is each cell a heading with its items under it", () => {
+    expect(markdown('FourBox([{title: "Do", items: ["Ship", "Test"]}, {title: "Later", items: []}])')).toBe("1. **Do**\n   - Ship\n   - Test\n2. **Later**");
+    expect(markdown("FourBox([])")).toBe("");
+  });
+
+  it("Breakdown is a table, a total showing the running sum", () => {
+    expect(markdown('Breakdown([{label: "Plan", value: 100, total: true}, {label: "Ads", value: 40}, {label: "Actual", value: 0, total: true}], unit: "k")')).toBe(
+      "| Part | Value (k) |\n| --- | --- |\n| Plan (total) | 100 |\n| Ads | 40 |\n| Actual (total) | 140 |",
+    );
+  });
+
+  it("WordCloud is a table of words and weights, from a list or a map", () => {
+    expect(markdown('WordCloud({delay: 42, cache: 31})')).toBe("| Word | Weight |\n| --- | --- |\n| delay | 42 |\n| cache | 31 |");
+    expect(markdown('WordCloud([{word: "retry", count: 12}])')).toBe("| Word | Weight |\n| --- | --- |\n| retry | 12 |");
+  });
+
+  it("MindMap reads as the same tree as Tree", () => {
+    const items = '[{label: "Release", children: [{label: "Build", children: ["Merge"]}, "Test"]}]';
+    expect(markdown(`MindMap(${items})`)).toBe(markdown(`Tree(${items})`));
+  });
+
+  it("Sankey is a table of links and Fishbone a problem with a cause list per category", () => {
+    expect(markdown('Sankey([{from: "Budget", to: "Team A", value: 60}], unit: "%")')).toBe("| From | To | Value (%) |\n| --- | --- | --- |\n| Budget | Team A | 60 |");
+    expect(markdown('Fishbone("Slow", [{label: "Network", causes: ["No CDN", "Large bundle"]}, {label: "Code", causes: ["N+1"]}], )')).toBe(
+      "**Slow**\n- **Network**: No CDN; Large bundle\n- **Code**: N+1",
+    );
+    expect(markdown('Fishbone("Slow", [])')).toBe("**Slow**");
+  });
+});
