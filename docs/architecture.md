@@ -38,11 +38,19 @@ The internals behind [the README](../README.md): how agents learn the language, 
      earlier section. While web lookups are off, `AGENT_INSTRUCTIONS_WEB_OFF`
      swaps the Map example for a line saying so.
    BB refuses a tool whose instructions pass 4,096 characters (the plugin
-   then fails to reload) and truncates the other sections there;
-   `instructions.test.ts` fails the build past that and compiles every
-   example. The four sections and the two tools cost 6,432 input tokens
-   per session (measured against a session without them); about 42% is the
-   component signatures, 42% the guidance. Formats a component can Load are
+   then fails to reload); the sections a plugin configures or contributes it
+   trims at 32,768 (BB 0.52's host policy,
+   `PLUGIN_DYNAMIC_INSTRUCTIONS_MAX_CHARS`, applied to each contribution on
+   its own). The two tool sections stay under 4,096 and the other two under
+   32,768 (`instructions.test.ts`), which compiles every example too.
+   - `UI_REFERENCE_WIDE` (the Shapes group) rides on the code-work
+     contribution, after it: each component gets its signature, what its
+     data looks like and a worked example, from the catalog's `notes` and
+     `example`. It is the one place a component can be explained at length,
+     and it costs about 1,100 input tokens a session.
+   Before the wide section, the four sections and the two tools cost 6,432
+   input tokens per session (measured against a session without them);
+   about 42% is the component signatures, 42% the guidance. Formats a component can Load are
    listed once, in the code-work section, not again in its summary. BB's
    acp provider sends the instructions again, with every other plugin's,
    each time it starts a new agent process for the thread, and earlier
@@ -441,6 +449,20 @@ the instructions list it.
   once an item is negative), with a dashed crosshair at their middle,
   bubbles by size and each label beside its bubble where it covers nothing
   (`quadrantMath.ts`); `x` and `y` name the axes.
+- Shapes, more ways to show data and ideas, on the wide reference section:
+  FourBox (a 2×2 of lists with axis names), Breakdown (parts of a total,
+  each bar from where the last ended, a `total` standing for the running
+  sum), WordCloud (words sized by weight, the heaviest in the middle, the
+  rest on a spiral with air between; a narrow card shows fewer), MindMap
+  (a tree left to right, a row per leaf, a column per depth as wide as its
+  longest label, branches in shades of the accent; at most 80 items four
+  levels deep), Sankey (stages in columns by the longest chain that feeds
+  them, each column scaled to the stages it stacks, ribbons thick as their
+  value, a loop laid out as a line with one ribbon running back) and
+  Fishbone (causes on a spine in hundredths of a 21:9 box, so nothing there
+  needs measuring). Their readers and layout are `ui/components/shapesMath.ts`,
+  tested without a DOM; text widths come from `textWidth.ts`, which measures
+  in the page's font and falls back to 0.55 em a letter.
 - Evidence, drawn from the user's own BB history (claims without proof,
   visual parity disputes, wrong installed builds, speech errors):
   - Acceptance: criteria × conditions, each cell passed, failed, blocked,

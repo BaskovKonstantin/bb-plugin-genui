@@ -1,0 +1,10 @@
+Card("Where the budget goes", [
+  Sankey([
+    {from: "Budget", to: "Team A", value: 60},
+    {from: "Budget", to: "Team B", value: 40},
+    {from: "Team A", to: "Infra", value: 20},
+    {from: "Team A", to: "People", value: 40},
+    {from: "Team B", to: "Infra", value: 30},
+    {from: "Team B", to: "Research", value: 10}
+  ], unit: "%")
+])

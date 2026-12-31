@@ -9,8 +9,10 @@
 //   conversation: when to write UI, and worked examples. Examples here are the
 //   strongest lever on what models write; moved to the earlier section, the
 //   same calculator example stopped being followed.
-// BB refuses a tool whose instructions pass 4096 characters and truncates the
-// configure section there; instructions.test.ts holds all three.
+// BB refuses a tool whose instructions past 4,096 characters; the sections a
+// plugin configures or contributes it truncates at 32,768 (BB 0.52's host
+// policy), which is where the wide reference rides.
+// instructions.test.ts holds both limits.
 import { ACTIONS, callSignature, COMPONENTS, componentSignature, type ComponentGroup, type ComponentName, type ComponentSpec } from "./core/catalog";
 
 /**
@@ -38,6 +40,31 @@ const actionList = Object.entries(ACTIONS)
 /** Groups in the first reference section; the rest are in UI_REFERENCE_MORE. */
 export const REFERENCE_GROUPS: readonly ComponentGroup[] = ["Layout", "Content", "Data", "Project"];
 export const REFERENCE_MORE_GROUPS: readonly ComponentGroup[] = ["Inputs", "Widgets", "Media", "Dev", "Manage", "Frameworks", "3D"];
+
+/**
+ * Groups that ride on the contributed section (UI_REFERENCE_WIDE): BB allows
+ * a contributed section 32,768 characters, against 4,096 for a tool's own
+ * instructions, so these components carry their notes and a worked example.
+ */
+export const WIDE_GROUPS: readonly ComponentGroup[] = ["Shapes"];
+
+/** BB's cap on a section a plugin configures or contributes (its host policy). */
+export const WIDE_SECTION_MAX_CHARS = 32_768;
+
+/** One bullet per component of the wide groups: its signature, summary, notes and a worked example. */
+function wideLines(): string {
+  return (Object.keys(COMPONENTS) as ComponentName[])
+    .filter((name) => WIDE_GROUPS.includes(COMPONENTS[name].group))
+    .map((name) => {
+      const spec: ComponentSpec = COMPONENTS[name];
+      return `- ${componentSignature(name)}${spec.notes === undefined ? "" : `. ${spec.notes}`}${spec.example === undefined ? "" : ` Example: ${spec.example}`}`;
+    })
+    .join("\n");
+}
+
+export const UI_REFERENCE_WIDE = `# Inline UI reference, more shapes
+More components of the \`\`\`ui language above, listed here because the tool sections are full. Each gives its signature, what its data looks like and a worked example; they work like every other component.
+${wideLines()}`;
 
 export const UI_REFERENCE = `# Inline UI reference
 The \`\`\`ui language used by the Inline UI section below.
@@ -124,6 +151,7 @@ Pick what the content calls for:
 - a calculation or what-if → Slider or Stepper for the user's numbers, a result that recomputes live; items with amounts → EditableTable
 - options against criteria → Decision; work to approve first → Plan; items on several attributes → Table; products, places, people → Entity cards in a Grid
 - a flow or architecture → Diagram, details on key nodes; a loop or lifecycle → Concept; steps to follow → Walkthrough or Steps; dated events → Timeline; a schedule → Calendar; phases → Roadmap
+- a 2×2 of points → Quadrant; a 2×2 of lists → FourBox; parts of a total → Breakdown; frequent words → WordCloud; a topic and its branches → MindMap; amounts flowing between stages → Sankey; the causes of a problem → Fishbone
 - code → Snippet(path, from, to), never pasted; a change → Changes or Diff; a file tree → Tree; JSON → Json; fields → KeyValue
 - tool output → its component (see code work)
 - places or a route → Map; an image → Image, Hotspots on its parts, Compare for before/after; what no file shows → ImageSearch; pages you read → Sources

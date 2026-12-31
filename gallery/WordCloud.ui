@@ -1,0 +1,14 @@
+Card("What the incident reviews mention", [
+  WordCloud([
+    {word: "timeout", value: 42},
+    {word: "cache", value: 31},
+    {word: "retry", value: 24},
+    {word: "deploy", value: 19},
+    {word: "queue", value: 15},
+    {word: "token", value: 12},
+    {word: "retry storm", value: 9},
+    {word: "on-call", value: 7},
+    {word: "metrics", value: 5},
+    {word: "rollout", value: 4}
+  ])
+])

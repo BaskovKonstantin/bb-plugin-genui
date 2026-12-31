@@ -1,0 +1,8 @@
+Card("SWOT: meal-kit startup", [
+  FourBox([
+    {title: "Strengths", items: ["Loyal subscribers", "Own cold-chain delivery"], tone: "good"},
+    {title: "Weaknesses", items: ["High acquisition cost"]},
+    {title: "Opportunities", items: ["Office lunches", "Grocery partners"]},
+    {title: "Threats", items: ["Delivery apps", "Food prices"], tone: "bad"}
+  ], x: "Helpful", y: "Internal")
+])

@@ -1,0 +1,9 @@
+Card("What a release needs", [
+  MindMap([
+    {label: "Release", children: [
+      {label: "Build", children: [{label: "Merge"}, {label: "Tag"}]},
+      {label: "Test", children: [{label: "Smoke"}, {label: "Canary"}]},
+      {label: "Ship", children: [{label: "Roll out"}, {label: "Announce"}]}
+    ]}
+  ])
+])

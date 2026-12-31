@@ -691,6 +691,65 @@ function blockBody(node: UiNode): string {
       const line = inline(props.line);
       return `\`${inline(props.path)}${line === "" ? "" : `:${line}`}\``;
     }
+    case "FourBox":
+      // Each cell a numbered heading with its items under it.
+      return list(props.cells)
+        .map((cell, index) => {
+          const box = fields(cell, "title");
+          const items = Array.isArray(box.items) ? box.items : [];
+          return [`${index + 1}. **${inline(box.title) || `Cell ${index + 1}`}**`, ...items.map((item) => `   - ${inline(item)}`)].join("\n");
+        })
+        .join("\n");
+    case "Breakdown": {
+      // A total stands for the running sum, as on the drawing.
+      const unit = inline(props.unit).trim();
+      let level = 0;
+      return table(
+        ["Part", unit === "" ? "Value" : `Value (${unit})`],
+        list(props.items).map((item, index) => {
+          const part = fields(item, "label");
+          const value = Number(part.value);
+          if (Number.isFinite(value)) level += value;
+          return [`${inline(part.label) || `Part ${index + 1}`}${part.total === true ? " (total)" : ""}`, part.total === true ? String(Number(level.toPrecision(12))) : part.value ?? ""];
+        }),
+      );
+    }
+    case "WordCloud":
+      return table(
+        ["Word", "Weight"],
+        Array.isArray(props.words)
+          ? list(props.words).map((item) => {
+              const word = fields(item, "word");
+              return [word.word ?? word.name ?? word.text ?? "", word.value ?? word.count ?? word.weight ?? 1];
+            })
+          : isPlainObject(props.words)
+            ? Object.entries(props.words)
+            : [],
+      );
+    case "MindMap":
+      return treeLines(treeEntries(list(props.items), []), 0).join("\n");
+    case "Sankey": {
+      const unit = inline(props.unit).trim();
+      return table(
+        ["From", "To", unit === "" ? "Value" : `Value (${unit})`],
+        list(props.links).map((item) => {
+          const link = fields(item, "from");
+          return [link.from ?? "", link.to ?? "", link.value ?? ""];
+        }),
+      );
+    }
+    case "Fishbone": {
+      const head = `**${inline(props.effect)}**`;
+      const bones = list(props.causes).map((item) => fields(item, "label"));
+      if (bones.length === 0) return head;
+      return [
+        head,
+        ...bones.map((bone) => {
+          const causes = Array.isArray(bone.causes) ? bone.causes : [];
+          return `- **${inline(bone.label)}**: ${causes.map(inline).join("; ")}`;
+        }),
+      ].join("\n");
+    }
     case "Slider": {
       const { label, value } = field(node);
       return labelled(label, `${inline(value) || "—"} (${inline(props.min)}–${inline(props.max)})`);

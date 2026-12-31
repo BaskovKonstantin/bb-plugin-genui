@@ -1,0 +1,9 @@
+Card("Where the day went", [
+  Waterfall([
+    {label: "Plan", value: 100, total: true},
+    {label: "Build", value: -55},
+    {label: "Meetings", value: -25},
+    {label: "Reviews", value: 15},
+    {label: "Actual", value: 0, total: true}
+  ], unit: "%")
+])

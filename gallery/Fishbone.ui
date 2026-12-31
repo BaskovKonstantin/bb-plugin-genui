@@ -1,0 +1,8 @@
+Card("Why checkout is slow", [
+  Fishbone("Checkout is slow", [
+    {label: "Network", causes: ["No CDN", "Large bundle"]},
+    {label: "Code", causes: ["N+1 queries", "No cache"]},
+    {label: "Data", causes: ["Cold indexes"]},
+    {label: "Process", causes: ["No load test"]}
+  ])
+])
